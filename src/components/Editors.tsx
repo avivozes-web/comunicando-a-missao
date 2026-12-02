@@ -25,8 +25,9 @@ import {
   type Task,
   type TaskStep,
 } from '@/lib/types'
-import { mediaUrl, uid } from '@/lib/utils'
+import { uid } from '@/lib/utils'
 import { DayDictation } from './DayDictation'
+import { useCoverActions } from './CoverViewer'
 
 const STEPS = ['Conta', 'Formato', 'Tema', 'Data', 'Quem faz', 'Confirmar'] as const
 
@@ -67,6 +68,7 @@ function PostEditor() {
   const [who, setWho] = useState<Assignees>(DEFAULT_ASSIGNEES)
   const [factoryId, setFactoryId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const cover = useCoverActions(title || editing?.title || 'Capa', coverUrl, editing?.cover_thumb_url)
 
   useEffect(() => {
     if (!open) return
@@ -317,28 +319,45 @@ function PostEditor() {
                   {needsCoverUpload(format) ? (
                     <div className="field">Capa
                       <div className="cover-preview-row">
-                        {coverUrl || editing?.cover_thumb_url ? <img src={mediaUrl(coverUrl) || editing?.cover_thumb_url || ''} alt="Capa atual" /> : <span className="src">Sem capa ainda.</span>}
-                        <label className="btn">
-                          Trocar capa
-                          <input type="file" accept="image/*" hidden onChange={(event) => {
-                            const file = event.target.files?.[0]
-                            if (!file || !editing) return
-                            setBusy(true)
-                            void data.setCover(editing.id, file).then((url) => {
-                              setCoverUrl(url)
-                              ui.toast('Capa atualizada.')
-                            }).catch(() => ui.toast('Não foi possível enviar a capa.')).finally(() => setBusy(false))
-                          }} />
-                        </label>
+                        {cover.url ? (
+                          <button type="button" className="cover-preview-open" onClick={cover.openViewer} title="Ver capa em tamanho grande">
+                            <img src={cover.url} alt="Capa atual" />
+                          </button>
+                        ) : <span className="src">Sem capa ainda.</span>}
+                        <div className="cover-preview-actions">
+                          <label className="btn">
+                            Trocar capa
+                            <input type="file" accept="image/*" hidden onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              if (!file || !editing) return
+                              setBusy(true)
+                              void data.setCover(editing.id, file).then((url) => {
+                                setCoverUrl(url)
+                                ui.toast('Capa atualizada.')
+                              }).catch(() => ui.toast('Não foi possível enviar a capa.')).finally(() => setBusy(false))
+                            }} />
+                          </label>
+                          {cover.url && <button type="button" className="btn" onClick={() => void cover.save()}>Baixar capa</button>}
+                        </div>
                       </div>
                     </div>
                   ) : (
                     <div className="field">Capa
                       <div className="cover-preview-row">
-                        {editing?.cover_thumb_url || coverUrl ? <img src={editing?.cover_thumb_url || mediaUrl(coverUrl) || ''} alt="Primeiro slide" /> : <span className="src">A capa é o primeiro slide da pasta do Drive. Não precisa anexar de novo.</span>}
+                        {cover.url ? (
+                          <button type="button" className="cover-preview-open" onClick={cover.openViewer} title="Ver capa em tamanho grande">
+                            <img src={cover.url} alt="Primeiro slide" />
+                          </button>
+                        ) : <span className="src">A capa é o primeiro slide da pasta do Drive. Não precisa anexar de novo.</span>}
+                        {cover.url && (
+                          <div className="cover-preview-actions">
+                            <button type="button" className="btn" onClick={() => void cover.save()}>Baixar capa</button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
+                  {cover.viewer}
                 </>
               )}
             </div>

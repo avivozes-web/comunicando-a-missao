@@ -39,6 +39,7 @@ const ICONS: Record<string, string> = {
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
   cap: '<path d="M22 10 12 4 2 10l10 6 10-6z"/><path d="M6 12v5c1.5 2 4 3 6 3s4.5-1 6-3v-5"/><path d="M22 10v6"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 6.5L7 16l2.5-6.5L16 8z"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
 }
 
 export function Icon({ name, size }: { name: keyof typeof ICONS | string; size?: number }) {

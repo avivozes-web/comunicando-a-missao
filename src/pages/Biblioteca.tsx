@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AccountChip, Byline, EditButton, FormatChip, StatusBadge } from '@/components/Bits'
 import { AjusteDialog, authorFromEmail } from '@/components/AjusteDialog'
+import { useCoverActions } from '@/components/CoverViewer'
 import { Icon } from '@/components/Icon'
 import { useAuth } from '@/context/AuthContext'
 import { useData } from '@/context/DataContext'
@@ -8,7 +9,7 @@ import { useUi } from '@/context/UiContext'
 import { dm } from '@/lib/dates'
 import { matchesAccount } from '@/lib/logic'
 import type { Post, PostStatus, ReadyChecks } from '@/lib/types'
-import { uid } from '@/lib/utils'
+import { mediaUrl, uid } from '@/lib/utils'
 
 type FormatFilter = 'todos' | 'reel' | 'carrossel' | 'stories'
 type UseFilter = 'nao' | 'sim'
@@ -66,17 +67,20 @@ function thumbClass(post: Post): string {
   return post.format === 'carrossel' || post.format === 'post_leve' ? 'ratio-45' : 'ratio-916'
 }
 
-function Thumb({ post }: { post: Post }) {
-  const src = post.cover_thumb_url
+function Thumb({ post, onOpen }: { post: Post; onOpen?: () => void }) {
+  const src = post.cover_thumb_url || mediaUrl(post.cover_url)
   const body = src
     ? <img src={src} alt="" />
     : <span>sem capa ainda</span>
-  if (!src || !post.drive_url) return <div className={`lib-thumb ${thumbClass(post)}`}>{body}</div>
-  return (
-    <a className={`lib-thumb ${thumbClass(post)}`} href={post.drive_url} target="_blank" rel="noopener noreferrer">
-      {body}
-    </a>
-  )
+  const className = `lib-thumb ${thumbClass(post)}`
+  if (src && onOpen) {
+    return (
+      <button type="button" className={className} onClick={onOpen} title="Ver capa em tamanho grande">
+        {body}
+      </button>
+    )
+  }
+  return <div className={className}>{body}</div>
 }
 
 function matchFormat(post: Post, format: FormatFilter): boolean {
@@ -90,6 +94,7 @@ function LibraryCard({ post }: { post: Post }) {
   const ui = useUi()
   const { email } = useAuth()
   const [ajuste, setAjuste] = useState(false)
+  const cover = useCoverActions(post.title, post.cover_url, post.cover_thumb_url)
   const checks = READY.filter((item) => !item.missaoOnly || post.account === 'missao')
   const comments = (data.bundle.comments || [])
     .filter((comment) => comment.post_id === post.id)
@@ -128,7 +133,7 @@ function LibraryCard({ post }: { post: Post }) {
   return (
     <article className="card secbox lib-card">
       <div className="lib-top">
-        <Thumb post={post} />
+        <Thumb post={post} onOpen={cover.url ? cover.openViewer : undefined} />
         <div className="lib-main">
           <div className="ih">
             <AccountChip account={post.account} />
@@ -141,12 +146,20 @@ function LibraryCard({ post }: { post: Post }) {
             </span>
           </div>
           <h3>{post.title}</h3>
-          {post.drive_url ? (
-            <a className="btn" href={post.drive_url} target="_blank" rel="noopener noreferrer"><Icon name="folder" /> Baixar no Drive</a>
-          ) : <p className="src">Sem link do Drive para baixar a arte ou o vídeo.</p>}
+          <div className="lib-files">
+            {cover.url && (
+              <button type="button" className="btn" onClick={() => void cover.save()}>
+                <Icon name="download" /> Baixar capa
+              </button>
+            )}
+            {post.drive_url ? (
+              <a className="btn" href={post.drive_url} target="_blank" rel="noopener noreferrer"><Icon name="folder" /> Baixar no Drive</a>
+            ) : !cover.url ? <p className="src">Sem link do Drive para baixar a arte ou o vídeo.</p> : null}
+          </div>
           <Byline name={post.updated_by} />
         </div>
       </div>
+      {cover.viewer}
       <div className="caption-box">
         <div className="ih">
           <b>Legenda do Instagram</b>
