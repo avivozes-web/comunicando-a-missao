@@ -12,9 +12,7 @@ import { postAlert } from '@/lib/logic'
 import { ACCOUNTS, type Filter } from '@/lib/types'
 import { Tarefas } from '@/pages/Tarefas'
 import { Semana } from '@/pages/Semana'
-import { Ano } from '@/pages/Ano'
 import { Ideias } from '@/pages/Ideias'
-import { Biblioteca } from '@/pages/Biblioteca'
 import { Analises } from '@/pages/Analises'
 import { Seguidores } from '@/pages/Seguidores'
 import { Mil } from '@/pages/Mil'
@@ -25,14 +23,7 @@ const NAV = [
     items: [
       { to: '/tarefas', label: 'Tarefas', icon: 'list' },
       { to: '/semana', label: 'Semana', icon: 'calx' },
-      { to: '/ano', label: 'Ano 2027', icon: 'grid' },
       { to: '/ideias', label: 'Fábrica de Conteúdo', icon: 'bulb' },
-    ],
-  },
-  {
-    sec: 'Biblioteca',
-    items: [
-      { to: '/biblioteca', label: 'Biblioteca', icon: 'reel' },
     ],
   },
   {
@@ -49,9 +40,7 @@ const TITLES: Record<string, string> = {
   '/': 'Tarefas',
   '/tarefas': 'Tarefas',
   '/semana': 'Semana',
-  '/ano': 'Ano 2027',
   '/ideias': 'Fábrica de Conteúdo',
-  '/biblioteca': 'Biblioteca',
   '/analises': 'Análises',
   '/seguidores': 'Seguidores',
   '/mil': 'Rumo aos Mil',
@@ -143,7 +132,7 @@ export function Shell() {
             <button type="button" className="nx" onClick={() => void hardRefresh()}>Atualizar agora</button>
           </div>
         )}
-        <PersonSwitch />
+        {location.pathname === '/tarefas' && <PersonSwitch />}
         {data.loading && <p className="src">Carregando a central…</p>}
         {data.error && <p className="err">{data.error}</p>}
         {!data.loading && (
@@ -152,13 +141,13 @@ export function Shell() {
             <Route path="/hoje" element={<Navigate to="/tarefas" replace />} />
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/semana" element={<Semana />} />
-            <Route path="/ano" element={<Ano />} />
+            <Route path="/ano" element={<Navigate to="/tarefas" replace />} />
             <Route path="/ideias" element={<Ideias />} />
             <Route path="/narrativa" element={<Navigate to="/tarefas" replace />} />
-            <Route path="/biblioteca" element={<Biblioteca />} />
-            <Route path="/reels" element={<Navigate to="/biblioteca" replace />} />
-            <Route path="/carrosseis" element={<Navigate to="/biblioteca" replace />} />
-            <Route path="/stories" element={<Navigate to="/biblioteca" replace />} />
+            <Route path="/biblioteca" element={<Navigate to="/tarefas" replace />} />
+            <Route path="/reels" element={<Navigate to="/tarefas" replace />} />
+            <Route path="/carrosseis" element={<Navigate to="/tarefas" replace />} />
+            <Route path="/stories" element={<Navigate to="/tarefas" replace />} />
             <Route path="/analises" element={<Analises />} />
             <Route path="/seguidores" element={<Seguidores />} />
             <Route path="/mil" element={<Mil />} />

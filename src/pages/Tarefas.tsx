@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AccountChip, FormatChip, StatusBadge } from '@/components/Bits'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Comemorativas } from '@/components/Comemorativas'
 import { AjusteDialog, authorFromEmail } from '@/components/AjusteDialog'
 import { Icon } from '@/components/Icon'
 import { useAuth } from '@/context/AuthContext'
 import { useData } from '@/context/DataContext'
 import { useUi } from '@/context/UiContext'
-import { addDays, asDate, dayNumber, longDate, startOfWeek, weekdayShort, weekTitle } from '@/lib/dates'
+import { addDays, asDate, dayNumber, dm, longDate, MONTHS_FULL, startOfWeek, weekdayShort, weekMonth, weeksOfMonth, weekTitle } from '@/lib/dates'
 import { todayISO } from '@/lib/dates'
 import { ideaIsLinked, linkedIdea, matchesAccount, postsOnDay, resumoDoDia, taskBadge, taskForPerson } from '@/lib/logic'
 import type { Idea, Post, Task } from '@/lib/types'
@@ -23,7 +24,8 @@ export function Tarefas() {
   const { email } = useAuth()
   const today = todayISO()
   const [order, setOrder] = useState<Order>('az')
-  const [offset, setOffset] = useState(0)
+  const [monday, setMonday] = useState(() => startOfWeek(todayISO()))
+  const [discard, setDiscard] = useState<Idea | null>(null)
   const [ajuste, setAjuste] = useState<{ postId?: string; ideaId?: string } | null>(null)
   const [linkTask, setLinkTask] = useState<Task | null>(null)
   const posts = data.bundle.posts.filter((post) => matchesAccount(post.account, ui.filter))
@@ -34,7 +36,8 @@ export function Tarefas() {
   const openToday = tasks.filter((task) => asDate(task.due_date) === today && !task.done).sort(bySort)
   const waitingPosts = posts.filter((post) => post.status === 'arte_pronta')
   const waitingIdeas = ideas.filter((idea) => idea.status === 'ideia')
-  const monday = addDays(startOfWeek(today), offset * 7)
+  const thisMonday = startOfWeek(today)
+  const offset = Math.round((Date.parse(monday) - Date.parse(thisMonday)) / (7 * 86400000))
   const days = [0, 1, 2, 3, 4, 5, 6].map((index) => addDays(monday, index))
 
   async function gravado(post?: Post) {
@@ -52,6 +55,17 @@ export function Tarefas() {
   async function approvePost(post: Post) {
     await data.savePost({ ...post, status: 'aprovado' })
     ui.toast('Aprovado. A tarefa de Stories entra na conta Escola.')
+  }
+
+  useEffect(() => {
+    if (monday >= thisMonday) void data.ensureWeekTasks(monday, addDays(monday, 6))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monday])
+
+  async function discardIdea(idea: Idea) {
+    await data.setIdeaStatus(idea.id, 'rejeitada')
+    setDiscard(null)
+    ui.toast('Ideia descartada.')
   }
 
   async function approveIdea(idea: Idea) {
@@ -117,6 +131,7 @@ export function Tarefas() {
             <div className="top-actions">
               <button type="button" className="btn pri" onClick={() => void approveIdea(idea)}>Aprovar</button>
               <button type="button" className="btn" onClick={() => setAjuste({ ideaId: idea.id })}>Pedir ajuste</button>
+              <button type="button" className="btn" onClick={() => setDiscard(idea)}>Descartar</button>
             </div>
           </div>
         ))}
@@ -143,13 +158,16 @@ export function Tarefas() {
         </div>
       </div>
       <div className="order-row">
-        <div className="ih">
-          <button type="button" className="btn" onClick={() => setOffset(offset - 1)} aria-label="Semana anterior"><Icon name="chevronL" /></button>
+        <div className="ih week-nav">
+          <button type="button" className="btn" onClick={() => setMonday(addDays(monday, -7))} aria-label="Semana anterior"><Icon name="chevronL" /></button>
           <div>
-            <div className="eyebrow" style={{ margin: 0 }}>{offset === 0 ? 'Esta semana' : offset === 1 ? 'Semana que vem' : 'Semana'}</div>
+            <div className="eyebrow" style={{ margin: 0 }}>{offset === 0 ? 'Esta semana' : offset === 1 ? 'Semana que vem' : offset === -1 ? 'Semana passada' : 'Semana'}</div>
             <h2 style={{ fontSize: 16, color: 'var(--navy)', margin: 0 }}>{weekTitle(monday)}</h2>
           </div>
-          <button type="button" className="btn" onClick={() => setOffset(offset + 1)} aria-label="Semana seguinte"><Icon name="chevron" /></button>
+          <button type="button" className="btn" onClick={() => setMonday(addDays(monday, 7))} aria-label="Semana seguinte"><Icon name="chevron" /></button>
+          <WeekPicker monday={monday} today={today} onPick={setMonday} />
+          <button type="button" className="btn" disabled={offset === 0} onClick={() => setMonday(thisMonday)}>Hoje</button>
+          <button type="button" className="btn pri" onClick={() => ui.openTask(null, offset === 0 ? today : monday)}><Icon name="plus" /> Tarefa nesta semana</button>
         </div>
         <div className="filt" aria-label="Ordem dos dias">
           <button type="button" className={order === 'prioridade' ? 'on' : ''} onClick={() => setOrder('prioridade')}>Prioridade</button>
@@ -188,8 +206,56 @@ export function Tarefas() {
           ui.toast('Ajuste registrado.')
         }}
       />
+      <Comemorativas />
       <LinkFactoryDialog task={linkTask} onClose={() => setLinkTask(null)} />
+      <Dialog open={discard !== null} onOpenChange={(value) => !value && setDiscard(null)}>
+        <DialogContent>
+          <div className="mh5">
+            <div>
+              <div className="eb">Esperando você</div>
+              <DialogTitle className="dlg-title">Descartar esta ideia?</DialogTitle>
+              <DialogDescription className="dlg-desc">{discard?.title}. Ela sai da lista, mas fica guardada como descartada.</DialogDescription>
+            </div>
+            <button type="button" className="xb" onClick={() => setDiscard(null)} aria-label="Fechar"><Icon name="x" /></button>
+          </div>
+          <div className="mf">
+            <span />
+            <div className="top-actions">
+              <button type="button" className="btn" onClick={() => setDiscard(null)}>Cancelar</button>
+              <button type="button" className="btn pri" onClick={() => discard && void discardIdea(discard)}>Descartar</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
+  )
+}
+
+function WeekPicker({ monday, today, onPick }: { monday: string; today: string; onPick: (monday: string) => void }) {
+  const { year, month } = weekMonth(monday)
+  const thisYear = Number(today.slice(0, 4))
+  const years = Array.from({ length: 8 }, (_, index) => thisYear - 1 + index)
+  if (!years.includes(year)) years.push(year)
+  const weeks = weeksOfMonth(year, month)
+
+  function goTo(nextYear: number, nextMonth: number) {
+    const list = weeksOfMonth(nextYear, nextMonth)
+    const current = startOfWeek(today)
+    onPick(list.includes(current) ? current : list[0])
+  }
+
+  return (
+    <div className="week-pick" role="group" aria-label="Ir para uma semana">
+      <select className="sel" aria-label="Ano" value={year} onChange={(event) => goTo(Number(event.target.value), month)}>
+        {years.sort().map((item) => <option key={item} value={item}>{item}</option>)}
+      </select>
+      <select className="sel" aria-label="Mês" value={month} onChange={(event) => goTo(year, Number(event.target.value))}>
+        {MONTHS_FULL.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+      </select>
+      <select className="sel" aria-label="Semana" value={monday} onChange={(event) => onPick(event.target.value)}>
+        {weeks.map((item, index) => <option key={item} value={item}>{`Semana ${index + 1} · ${dm(item)} a ${dm(addDays(item, 6))}`}</option>)}
+      </select>
+    </div>
   )
 }
 
@@ -279,7 +345,10 @@ function DayColumn({ date, tasks, posts, order, setOrder, onLink }: { date: stri
 
   return (
     <div className={`dcol ${weekend ? 'weekend' : ''}`}>
-      <div className="dh2"><span>{dayLabel(date).split(' ')[0]}</span><b>{dayNumber(date)}</b></div>
+      <div className="dh2">
+        <span>{dayLabel(date).split(' ')[0]}</span><b>{dayNumber(date)}</b>
+        <button type="button" className="day-add" aria-label={`Adicionar tarefa em ${dayLabel(date)}`} title="Adicionar tarefa neste dia" onClick={() => ui.openTask(null, date)}><Icon name="plus" size={13} /></button>
+      </div>
       <div className="list">
         {list.map((task, index) => <TaskCard key={task.id} task={task} drag={(event) => begin(event, index)} onLink={() => onLink(task)} />)}
         {weekend && list.length === 0 && posts.length === 0 && <div className="tc ghost"><div className="tt">Folga</div></div>}

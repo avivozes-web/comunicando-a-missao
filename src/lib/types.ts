@@ -86,6 +86,8 @@ export type Task = {
   badge: string | null
   note: string | null
   sort: number
+  commemorative_id?: string | null
+  commemorative_step?: 'preparar' | 'postar' | null
 }
 
 export type PostComment = {
@@ -124,6 +126,17 @@ export type YearDate = {
   detail: string | null
   kind: 'data' | 'escola' | 'missao' | 'pausa'
   event_date: string | null
+}
+
+export type CommemorativeDate = {
+  id: string
+  title: string
+  day: number | null
+  month: number
+  year: number | null
+  note: string | null
+  notice_days: number
+  kind: 'data' | 'escola' | 'missao' | 'pausa'
 }
 
 export type Narrative = { body: string; updated_by: string | null }
@@ -235,6 +248,7 @@ export type Bundle = {
   tasks: Task[]
   year_months: YearMonth[]
   year_dates: YearDate[]
+  commemorative_dates: CommemorativeDate[]
   narrative: Narrative
   reports: Report[]
   snapshots: SnapshotRow[]
@@ -256,6 +270,7 @@ export const EMPTY_BUNDLE: Bundle = {
   tasks: [],
   year_months: [],
   year_dates: [],
+  commemorative_dates: [],
   narrative: { body: '', updated_by: null },
   reports: [],
   snapshots: [],

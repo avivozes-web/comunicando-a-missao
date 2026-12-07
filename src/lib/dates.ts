@@ -105,3 +105,19 @@ export function weekLabel(monday: string): string {
 export function rangeLabel(start: string, end: string): string {
   return `${dm(start)}–${dm(end)}`
 }
+
+// Cada semana (segunda a domingo) pertence ao mês e ao ano da sua quinta-feira.
+export function weekMonth(monday: string): { year: number; month: number } {
+  const thursday = addDays(monday, 3)
+  return { year: Number(thursday.slice(0, 4)), month: Number(thursday.slice(5, 7)) }
+}
+
+export function weeksOfMonth(year: number, month: number): string[] {
+  const first = `${year}-${String(month).padStart(2, '0')}-01`
+  const weeks: string[] = []
+  for (let monday = addDays(startOfWeek(first), -7); weeks.length < 7 && monday < addDays(first, 45); monday = addDays(monday, 7)) {
+    const owner = weekMonth(monday)
+    if (owner.year === year && owner.month === month) weeks.push(monday)
+  }
+  return weeks
+}

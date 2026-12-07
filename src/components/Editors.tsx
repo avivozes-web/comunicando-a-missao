@@ -453,14 +453,7 @@ function IdeaEditor() {
             <label className="field">Data de postar
               <input className="inp" type="date" value={draft.suggested_date || ''} onChange={(event) => setDraft({ ...draft, suggested_date: event.target.value || null })} />
             </label>
-            <label className="field">Dia de gravar
-              <input className="inp" type="date" value={draft.record_date || ''} onChange={(event) => setDraft({ ...draft, record_date: event.target.value || null })} />
-            </label>
-            <label className="field">Dia de editar
-              <input className="inp" type="date" value={draft.edit_date || ''} onChange={(event) => setDraft({ ...draft, edit_date: event.target.value || null })} />
-            </label>
           </div>
-          <p className="src">O dia de gravar e o dia de editar viram tarefa nesses dias, na aba Tarefas.</p>
           <label className="field">Link do roteiro (PDF)
             <input className="inp" value={draft.script_url || ''} onChange={(event) => setDraft({ ...draft, script_url: event.target.value || null })} placeholder="https://drive.google.com/..." />
           </label>

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDays, startOfWeek, weekTitle } from './dates.ts'
-import { aspectForFormat, defaultAssignees, defaultChecklist, postarPrefix, stepLabel, postsOnDay, syncGeneratedTasks, syncIdeaDateTasks, taskForPerson, workdayBefore } from './logic.ts'
-import type { Idea, Post } from './types.ts'
+import { addDays, startOfWeek, weekMonth, weeksOfMonth, weekTitle } from './dates.ts'
+import { aspectForFormat, commemorativeOccurrence, commemorativeTasks, defaultAssignees, defaultChecklist, postarPrefix, stepLabel, postsOnDay, syncGeneratedTasks, syncIdeaDateTasks, taskForPerson, workdayBefore } from './logic.ts'
+import type { CommemorativeDate, Idea, Post } from './types.ts'
 
 function post(partial: Pick<Post, 'id' | 'scheduled_date' | 'status' | 'account'>): Post {
   return {
@@ -116,7 +116,7 @@ test('carrossel tem plano slide por slide e confecção, reel tem gravar e edita
   assert.deepEqual(tasks.map((task) => task.title), ['Postar o carrossel: Macedônia'])
 })
 
-test('datas de gravar e editar na Fábrica viram tarefas nesses dias', () => {
+test('datas de gravar e editar na Fábrica não criam tarefa nova', () => {
   const idea: Idea = {
     id: 'idea-1',
     account: 'escola',
@@ -135,9 +135,37 @@ test('datas de gravar e editar na Fábrica viram tarefas nesses dias', () => {
     record_date: '2026-11-24',
     edit_date: '2026-11-25',
   }
-  const tasks = syncIdeaDateTasks([], idea)
-  assert.deepEqual(tasks.map((task) => [task.step, task.due_date, task.title, task.assignee, task.done]), [
-    ['gravar', '2026-11-24', 'Gravar Tem teologia e Teologia', 'Isabelle', false],
-    ['editar', '2026-11-25', 'Editar Tem teologia e Teologia', 'Isabelle + Bezalel', false],
+  assert.deepEqual(syncIdeaDateTasks([], idea), [])
+})
+
+const indigenas: CommemorativeDate = { id: 'd1', title: 'Dia dos Povos Indígenas', day: 19, month: 4, year: null, note: null, notice_days: 7, kind: 'data' }
+
+test('data comemorativa gera preparar (dias antes) e postar (no dia), em qualquer semana', () => {
+  const rows = commemorativeTasks([indigenas], '2027-04-01', '2027-04-30', '2026-12-07')
+  assert.deepEqual(rows.map((task) => [task.title, task.due_date, task.assignee]).sort(), [
+    ['Postar hoje: Dia dos Povos Indígenas', '2027-04-19', 'Lídia'],
+    ['Preparar arte ou vídeo: Dia dos Povos Indígenas (19/04)', '2027-04-12', 'Lídia + Isabelle'],
   ])
+  assert.equal(commemorativeTasks([indigenas], '2027-04-12', '2027-04-18', '2026-12-07').length, 1)
+})
+
+test('data comemorativa repete todo ano ou fica num ano só, e sem dia não gera tarefa', () => {
+  assert.equal(commemorativeTasks([indigenas], '2028-04-01', '2028-04-30', '2026-12-07').length, 2)
+  assert.equal(commemorativeTasks([{ ...indigenas, year: 2027 }], '2028-04-01', '2028-04-30', '2026-12-07').length, 0)
+  assert.equal(commemorativeTasks([{ ...indigenas, day: null }], '2027-04-01', '2027-04-30', '2026-12-07').length, 0)
+  assert.equal(commemorativeOccurrence({ ...indigenas, day: 29, month: 2 }, 2027), '2027-02-28')
+})
+
+test('aviso que já passou vira tarefa de hoje, e data que já passou não gera nada', () => {
+  const rows = commemorativeTasks([indigenas], '2027-04-15', '2027-04-15', '2027-04-15')
+  assert.deepEqual(rows.map((task) => task.title), ['Preparar arte ou vídeo: Dia dos Povos Indígenas (19/04)'])
+  assert.equal(commemorativeTasks([indigenas], '2027-04-20', '2027-04-25', '2027-04-20').length, 0)
+})
+
+test('navegador de semana: cada semana pertence a um mês só e abril de 2027 tem 5 semanas', () => {
+  assert.deepEqual(weekMonth('2027-04-12'), { year: 2027, month: 4 })
+  assert.deepEqual(weeksOfMonth(2027, 4), ['2027-03-29', '2027-04-05', '2027-04-12', '2027-04-19', '2027-04-26'])
+  assert.deepEqual(weekMonth('2027-03-29'), { year: 2027, month: 4 })
+  const all = Array.from({ length: 12 }, (_, index) => weeksOfMonth(2027, index + 1)).flat()
+  assert.equal(new Set(all).size, all.length)
 })

@@ -1,5 +1,5 @@
 import { addDays, asDate, daysBetween, dm, isoWeekday, weekdayShort } from './dates.ts'
-import { DEFAULT_ASSIGNEES, type Account, type Assignees, type CheckItem, type Filter, type Idea, type IdeaStatus, type Post, type PostStatus, type Task, type TaskStep } from './types.ts'
+import { DEFAULT_ASSIGNEES, type Account, type Assignees, type CheckItem, type CommemorativeDate, type Filter, type Idea, type IdeaStatus, type Post, type PostStatus, type Task, type TaskStep } from './types.ts'
 
 const RANK: PostStatus[] = ['ideia', 'roteiro', 'gravado', 'editado', 'arte_pronta', 'aprovado', 'pronto', 'postado']
 
@@ -210,6 +210,8 @@ export function linkedIdea(task: Task, ideas: Idea[]): Idea | undefined {
   return undefined
 }
 
+// Gravar e editar não geram mais tarefa sozinhos: quem cria é a Isabelle.
+// As tarefas que já existem só acompanham o cartão; nenhuma nova nasce aqui.
 export function syncIdeaDateTasks(tasks: Task[], idea: Idea): Task[] {
   if (idea.archived) return tasks
   let next = tasks
@@ -219,34 +221,69 @@ export function syncIdeaDateTasks(tasks: Task[], idea: Idea): Task[] {
   ]
   for (const { step, due } of steps) {
     if (!due) continue
-    const assignees = defaultAssignees(idea.format)
-    const match = next.find((task) =>
-      task.step === step && (task.idea_id === idea.id || (idea.post_id !== null && task.post_id === idea.post_id)),
+    next = next.map((task) =>
+      task.step === step && (task.idea_id === idea.id || (idea.post_id !== null && task.post_id === idea.post_id))
+        ? { ...task, title: stepPrefix(step, idea.format) + idea.title, account: idea.account, due_date: due, origin_date: due, idea_id: idea.id, rolled_from: null }
+        : task,
     )
-    const row: Task = {
-      id: match?.id || crypto.randomUUID(),
-      title: stepPrefix(step, idea.format) + idea.title,
-      assignee: match?.assignee || assignees[step],
-      account: idea.account,
-      due_date: due,
-      done: match?.done || false,
-      kind: 'generated',
-      rolled_from: null,
-      origin_date: due,
-      post_id: match?.post_id || idea.post_id,
-      idea_id: idea.id,
-      fixed_task_id: null,
-      step,
-      badge: match?.badge || null,
-      note: match?.note || null,
-      sort: match?.sort || (step === 'gravar' ? 80 : 81),
-    }
-    next = match ? next.map((task) => (task.id === match.id ? row : task)) : [...next, row]
   }
   if (idea.post_id) {
     next = next.map((task) => (task.post_id === idea.post_id && !task.idea_id ? { ...task, idea_id: idea.id } : task))
   }
   return next
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+// Dia da data no ano y (29/02 em ano comum vira o último dia de fevereiro). Sem dia: nada.
+export function commemorativeOccurrence(date: CommemorativeDate, year: number): string | null {
+  if (!date.day) return null
+  const last = new Date(Date.UTC(year, date.month, 0)).getUTCDate()
+  return `${year}-${pad2(date.month)}-${pad2(Math.min(date.day, last))}`
+}
+
+// Próxima vez em que a data cai (ou a de um ano fixo). Serve para ordenar a lista.
+export function nextCommemorative(date: CommemorativeDate, today: string): string | null {
+  const start = Number(today.slice(0, 4))
+  const years = date.year ? [date.year] : [start, start + 1]
+  for (const year of years) {
+    const occ = commemorativeOccurrence(date, year)
+    if (occ && occ >= today) return occ
+  }
+  return null
+}
+
+// Mesmas regras do banco: "Preparar arte ou vídeo" (dias de aviso antes) e "Postar hoje" (no dia).
+export function commemorativeTasks(dates: CommemorativeDate[], from: string, to: string, today: string): Task[] {
+  const rows: Task[] = []
+  const startYear = Number(from.slice(0, 4)) - 1
+  const endYear = Number(to.slice(0, 4)) + 1
+  for (const date of dates) {
+    for (let year = startYear; year <= endYear; year += 1) {
+      if (date.year && date.year !== year) continue
+      const occ = commemorativeOccurrence(date, year)
+      if (!occ || occ < today) continue
+      const prep = addDays(occ, -date.notice_days)
+      const eff = prep > today ? prep : today
+      const base = {
+        assignee: 'Lídia', account: null, done: false, kind: 'generated' as const, rolled_from: null, post_id: null, idea_id: null,
+        fixed_task_id: null, step: null, badge: null, note: date.note, commemorative_id: date.id,
+      }
+      if (occ >= from && occ <= to) {
+        rows.push({ ...base, id: `commem-${date.id}-postar-${occ}`, title: `Postar hoje: ${date.title}`, due_date: occ, origin_date: occ, sort: 84, commemorative_step: 'postar' })
+      }
+      if (eff >= from && eff <= to) {
+        rows.push({
+          ...base, id: `commem-${date.id}-preparar-${prep}`, assignee: 'Lídia + Isabelle',
+          title: `Preparar arte ou vídeo: ${date.title} (${pad2(Number(occ.slice(8, 10)))}/${occ.slice(5, 7)})`,
+          due_date: eff, origin_date: prep, sort: 56, commemorative_step: 'preparar',
+        })
+      }
+    }
+  }
+  return rows
 }
 
 export function aspectForFormat(format: string): string {

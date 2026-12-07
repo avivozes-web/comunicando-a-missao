@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import * as api from '@/lib/api'
 import { addDays, isoWeekday, todayISO } from '@/lib/dates'
-import { aspectForFormat, defaultChecklist, mapIdeaStatus, syncGeneratedTasks, syncIdeaDateTasks } from '@/lib/logic'
-import type { Assignees, Bundle, GoalConfig, Idea, Post, PostComment, PostFormat, Task, YearDate, YearMonth } from '@/lib/types'
+import { aspectForFormat, commemorativeTasks, defaultChecklist, mapIdeaStatus, syncGeneratedTasks, syncIdeaDateTasks } from '@/lib/logic'
+import type { Assignees, Bundle, CommemorativeDate, GoalConfig, Idea, Post, PostComment, PostFormat, Task, YearDate, YearMonth } from '@/lib/types'
 import { PREVIEW, uid } from '@/lib/utils'
 
 type DataValue = {
@@ -30,6 +30,9 @@ type DataValue = {
   saveMonth: (row: YearMonth) => Promise<void>
   saveYearDate: (row: YearDate) => Promise<void>
   removeYearDate: (id: string) => Promise<void>
+  saveCommemorative: (row: CommemorativeDate) => Promise<void>
+  removeCommemorative: (id: string) => Promise<void>
+  ensureWeekTasks: (from: string, to: string) => Promise<void>
   saveNarrative: (body: string) => Promise<void>
   saveTraga: (text: string) => Promise<void>
 }
@@ -265,14 +268,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await api.removeIdea(id)
     }),
     setIdeaStatus: (id, status) => run(async (current) => {
-      if (status === 'rejeitada') {
-        if (PREVIEW) {
-          current.ideas = current.ideas.filter((idea) => idea.id !== id)
-          return current
-        }
-        await api.removeIdea(id)
-        return
-      }
       const idea = current.ideas.find((item) => item.id === id)
       if (!idea) return current
       const next = { ...idea, status, updated_at: new Date().toISOString() }
@@ -386,6 +381,38 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
       await api.removeYearDate(id)
     }),
+    saveCommemorative: (row) => run(async (current) => {
+      if (PREVIEW) {
+        const exists = current.commemorative_dates.some((item) => item.id === row.id)
+        current.commemorative_dates = exists
+          ? current.commemorative_dates.map((item) => (item.id === row.id ? row : item))
+          : [...current.commemorative_dates, row]
+        current.tasks = [
+          ...current.tasks.filter((task) => task.commemorative_id !== row.id || task.done),
+          ...commemorativeTasks([row], todayISO(), addDays(todayISO(), 400), todayISO())
+            .filter((task) => !current.tasks.some((item) => item.id === task.id)),
+        ]
+        return current
+      }
+      await api.saveCommemorative(row)
+    }),
+    removeCommemorative: (id) => run(async (current) => {
+      if (PREVIEW) {
+        current.commemorative_dates = current.commemorative_dates.filter((item) => item.id !== id)
+        current.tasks = current.tasks.filter((task) => task.commemorative_id !== id)
+        return current
+      }
+      await api.removeCommemorative(id)
+    }),
+    // Ao abrir uma semana qualquer, garante que as tarefas das datas comemorativas dela existem.
+    ensureWeekTasks: async (from, to) => {
+      if (PREVIEW) return
+      try {
+        if ((await api.materializeCommemorative(from, to)) > 0) await reload()
+      } catch {
+        // A semana abre mesmo sem as tarefas das datas; o próximo carregamento tenta de novo.
+      }
+    },
     saveNarrative: (body) => run(async (current) => {
       const narrative = { body, updated_by: 'Isabelle' }
       if (PREVIEW) {
@@ -415,6 +442,7 @@ async function loadPreview(): Promise<Bundle> {
   bundle.ideas = (bundle.ideas || []).map((row) => api.normalizeIdea(row))
   bundle.comments = bundle.comments || []
   bundle.report_actions = bundle.report_actions || []
+  bundle.commemorative_dates = bundle.commemorative_dates || []
   maintain(bundle, todayISO())
   return bundle
 }

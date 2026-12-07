@@ -371,3 +371,19 @@ lab{display:block;font-size:12.5px;font-weight:600;color:var(--navy);margin:0 0 
 .factory-status-row{display:flex;flex-wrap:wrap;gap:6px}
 .factory-status-row .st{border:0;cursor:pointer}
 .factory-status-row .st.on{box-shadow:0 0 0 2px var(--navy)}
+
+/* Tarefas: navegador de semana, botão de adicionar no dia e datas comemorativas */
+.week-nav{flex-wrap:wrap}
+.week-pick{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.week-pick .sel{width:auto;flex:0 0 auto;min-width:0;padding:7px 10px;font-size:12.5px}
+.dcol .dh2 .day-add{margin-left:auto;width:22px;height:22px;border-radius:7px;border:1px solid #D9DCEA;background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.dcol .dh2 .day-add:hover{background:var(--navy);color:#fff}
+.commem{margin-top:14px}
+.commem-list{display:flex;flex-direction:column}
+.commem-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.commem-row .cd{min-width:62px;text-align:center;background:#EEF2F8;border-radius:10px;padding:6px 8px;color:var(--navy);display:flex;flex-direction:column}
+.commem-row .cd b{font-size:15px}
+.commem-row .cd small{font-size:10px;color:var(--muted);font-weight:600}
+.commem-row .tx{flex:1;min-width:0}
+.commem-row h3{font-size:15px;color:var(--navy);margin:0 0 2px}
+@media(max-width:760px){.commem-row{flex-wrap:wrap}.commem-row .top-actions{width:100%}.week-pick{width:100%}.week-pick .sel{flex:1 1 0}}
