@@ -15,27 +15,38 @@ export type TeamTask = {
   copied_task_id: string | null
   copied_date: string | null
   created_at: string
+  locked: boolean
+  visible: boolean
+  can_edit: boolean
 }
-export type TeamData = { people: TeamPerson[]; access: TeamAccess[]; tasks: TeamTask[]; counts: Record<string, number> }
+export type TeamData = { people: TeamPerson[]; access: TeamAccess[]; tasks: TeamTask[]; counts: Record<string, number>; managed: string[]; acting: string | null }
 
 function check<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message)
   return (result.data ?? []) as T
 }
 
+export async function setCoreActing(coreName: string): Promise<void> {
+  await supabase.rpc('core_set_acting', { p_core_name: coreName })
+}
+
 export async function loadTeam(): Promise<TeamData> {
-  const [people, access, tasks, counts] = await Promise.all([
+  const [people, access, board, counts, lanes] = await Promise.all([
     supabase.from('team_people').select('id,name,short_name,is_pastor,core_name,sort,active').eq('active', true).order('sort'),
     supabase.from('team_access').select('manager_id,person_id'),
-    supabase.from('team_tasks').select('*').order('due_date', { ascending: true, nullsFirst: false }).order('created_at'),
+    supabase.rpc('team_board'),
     supabase.rpc('team_open_counts'),
+    supabase.rpc('team_my_lanes'),
   ])
   const countRows = check<{ person_id: string; open_count: number }[]>(counts as never)
+  const laneInfo = check<{ managed: string[]; acting: string | null }>(lanes as never)
   return {
     people: check<TeamPerson[]>(people as never),
     access: check<TeamAccess[]>(access as never),
-    tasks: check<TeamTask[]>(tasks as never),
+    tasks: check<TeamTask[]>(board as never),
     counts: Object.fromEntries(countRows.map((row) => [row.person_id, row.open_count])),
+    managed: laneInfo.managed || [],
+    acting: laneInfo.acting || null,
   }
 }
 
@@ -45,6 +56,7 @@ export async function saveTeamTask(task: Partial<TeamTask> & { person_id: string
     title: task.title.trim(),
     description: task.description?.trim() || null,
     due_date: task.due_date || null,
+    locked: Boolean(task.locked),
     ...(task.created_by_person !== undefined ? { created_by_person: task.created_by_person } : {}),
   }
   const result = task.id

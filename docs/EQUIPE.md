@@ -60,3 +60,12 @@ Também dá pelo terminal: `python3 scripts/central_admin.py cpf "Rosângela"` /
 
 `.github/workflows/keepalive.yml` grava um ping (`central_ping`) duas vezes por dia, para o plano grátis do Supabase não pausar a Central.
 O último ping fica em `central_heartbeat`.
+
+## Atualização 11/12 (v2)
+
+- Isabelle também cuida do Richard na Equipe (`team_access`: Isabelle → Richard).
+- As raias são abertas: todo mundo vê as tarefas dos outros, só para ler se não cuida da pessoa, não recebeu e não criou.
+- No formulário, "Quem vê": **Aberta** (padrão) ou **Trancada**. Trancada aparece só como cadeado para quem não recebe, não criou, não cuida e não é o pastor. Garantido no banco (`team_can_see`, `team_board`).
+- Ordem das raias: a própria primeiro, depois as outras em ordem alfabética.
+- O login da equipe avisa qual raia está usando (troca Isabelle/Richard) com `core_set_acting`.
+- Migração: `supabase/migrations/20261211195500_equipe_tarefas_abertas.sql`.

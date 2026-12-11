@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Icon } from '@/components/Icon'
 import type { Access } from '@/context/AuthContext'
 import { dm, todayISO } from '@/lib/dates'
-import { loadTeam, markCopied, removeTeamTask, saveTeamTask, setTeamTaskDone, type TeamData, type TeamPerson, type TeamTask } from '@/lib/team'
+import { loadTeam, setCoreActing, markCopied, removeTeamTask, saveTeamTask, setTeamTaskDone, type TeamData, type TeamPerson, type TeamTask } from '@/lib/team'
 
 type Props = {
   access: Access
@@ -12,7 +12,7 @@ type Props = {
   notify?: (message: string) => void
 }
 
-type Draft = { id?: string; person_id: string; title: string; description: string; due_date: string }
+type Draft = { id?: string; person_id: string; title: string; description: string; due_date: string; locked: boolean; canLock: boolean }
 
 export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
@@ -23,8 +23,11 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   const [busy, setBusy] = useState(false)
   const toast = notify || ((message: string) => setError(message))
 
+  const actingName = access.core ? (access.coreName || corePerson || 'Isabelle') : null
+
   async function refresh() {
     try {
+      if (actingName) await setCoreActing(actingName).catch(() => undefined)
       setTeam(await loadTeam())
       setError(null)
     } catch (err) {
@@ -43,12 +46,13 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
     return team.people.find((person) => person.id === access.personId) || null
   }, [team, access, corePerson])
 
+  // Recarrega quando a troca Isabelle/Richard muda.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (team) void refresh() }, [actingName])
+
   function canManage(personId: string): boolean {
     if (!team) return false
-    if (me && personId === me.id) return true
-    if (access.core) return false
-    if (access.pastor) return true
-    return Boolean(me && team.access.some((row) => row.manager_id === me.id && row.person_id === personId))
+    return team.managed.includes(personId)
   }
 
   function canDelete(task: TeamTask): boolean {
@@ -61,8 +65,7 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
 
   const lanes: TeamPerson[] = [
     ...(me ? [me] : []),
-    ...team.people.filter((person) => person.id !== me?.id && canManage(person.id)),
-    ...team.people.filter((person) => person.id !== me?.id && !canManage(person.id)),
+    ...team.people.filter((person) => person.id !== me?.id).sort((a, b) => a.short_name.localeCompare(b.short_name, 'pt-BR')),
   ]
   const assignable = lanes.filter((person) => canManage(person.id))
   const nameOf = (id: string | null) => team.people.find((person) => person.id === id)?.short_name || ''
@@ -71,7 +74,7 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   function newTask(personId?: string) {
     const target = personId || me?.id || assignable[0]?.id
     if (!target) return
-    setDraft({ person_id: target, title: '', description: '', due_date: '' })
+    setDraft({ person_id: target, title: '', description: '', due_date: '', locked: false, canLock: true })
   }
 
   async function save() {
@@ -142,17 +145,8 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
       {error && <p className="err">{error}</p>}
       <div className="eq-grid">
         {lanes.map((person) => {
-          const open = canManage(person.id)
+          const manages = canManage(person.id)
           const own = person.id === me?.id
-          if (!open) {
-            const count = team.counts[person.id] || 0
-            return (
-              <section className="eq-lane locked" key={person.id}>
-                <div className="eq-lh"><h2>{person.short_name}</h2><Icon name="lock" /></div>
-                <div className="eq-lock">{count === 0 ? 'Sem tarefas abertas' : count === 1 ? '1 tarefa aberta' : `${count} tarefas abertas`}</div>
-              </section>
-            )
-          }
           const tasks = team.tasks.filter((task) => task.person_id === person.id)
           const pending = tasks.filter((task) => !task.done)
           const done = tasks.filter((task) => task.done)
@@ -161,24 +155,28 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
               <div className="eq-lh">
                 <h2>{own ? `${person.short_name} (você)` : person.short_name}</h2>
                 <span className="pill">{pending.length}</span>
-                <button type="button" className="eq-add" aria-label={`Nova tarefa para ${person.short_name}`} onClick={() => newTask(person.id)}><Icon name="plus" /></button>
+                {manages && <button type="button" className="eq-add" aria-label={`Nova tarefa para ${person.short_name}`} onClick={() => newTask(person.id)}><Icon name="plus" /></button>}
               </div>
               {pending.length === 0 && <div className="empty">Nenhuma tarefa aberta.</div>}
-              {pending.map((task) => (
-                <TaskCard key={task.id} task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+              {pending.map((task) => (<div key={task.id} className="eq-slot">
+                {!task.visible ? <LockedCard done={task.done} /> : <TaskCard task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+                  readOnly={!task.can_edit}
                   onToggle={() => void toggle(task)}
-                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '' })}
-                  onCopy={own && access.core && onCopy ? () => setCopying({ task, date: task.due_date || today }) : undefined} />
+                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '', locked: Boolean(task.locked), canLock: task.can_edit })}
+                  onCopy={own && access.core && onCopy ? () => setCopying({ task, date: task.due_date || today }) : undefined} />}
+                </div>
               ))}
               {done.length > 0 && (
                 <button type="button" className="eq-done-t" onClick={() => setShowDone({ ...showDone, [person.id]: !showDone[person.id] })}>
                   {showDone[person.id] ? 'Esconder feitas' : `Feitas (${done.length})`}
                 </button>
               )}
-              {showDone[person.id] && done.map((task) => (
-                <TaskCard key={task.id} task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+              {showDone[person.id] && done.map((task) => (<div key={task.id} className="eq-slot">
+                {!task.visible ? <LockedCard done={task.done} /> : <TaskCard task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+                  readOnly={!task.can_edit}
                   onToggle={() => void toggle(task)}
-                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '' })} />
+                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '', locked: Boolean(task.locked), canLock: task.can_edit })} />}
+                </div>
               ))}
             </section>
           )
@@ -208,6 +206,15 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
                   <label className="field">Data
                     <input className="inp" type="date" value={draft.due_date} onChange={(event) => setDraft({ ...draft, due_date: event.target.value })} />
                   </label>
+                  {draft.canLock && (
+                    <div className="field">Quem vê
+                      <div className="eq-lockpick" role="group" aria-label="Aberta ou trancada">
+                        <button type="button" className={!draft.locked ? 'on' : ''} onClick={() => setDraft({ ...draft, locked: false })}>Aberta</button>
+                        <button type="button" className={draft.locked ? 'on' : ''} onClick={() => setDraft({ ...draft, locked: true })}><Icon name="lock" /> Trancada</button>
+                      </div>
+                      <small className="eq-hint">{draft.locked ? 'Só quem recebe, quem criou, quem cuida da pessoa e o pastor veem. Os outros veem só um cadeado.' : 'Todo mundo da Equipe vê esta tarefa.'}</small>
+                    </div>
+                  )}
                   <label className="field">Para quem
                     <select className="sel" value={draft.person_id} disabled={Boolean(draft.id) || assignable.length < 2} onChange={(event) => setDraft({ ...draft, person_id: event.target.value })}>
                       {assignable.map((person) => <option key={person.id} value={person.id}>{person.short_name}</option>)}
@@ -257,18 +264,27 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   )
 }
 
-function TaskCard({ task, today, creator, own, onToggle, onEdit, onCopy }: {
-  task: TeamTask; today: string; creator: string; own: boolean
+function LockedCard({ done }: { done: boolean }) {
+  return (
+    <div className={`eq-task eq-hidden${done ? ' done' : ''}`}>
+      <Icon name="lock" />
+      <span>Tarefa trancada{done ? ' (feita)' : ''}</span>
+    </div>
+  )
+}
+
+function TaskCard({ task, today, creator, own, readOnly, onToggle, onEdit, onCopy }: {
+  task: TeamTask; today: string; creator: string; own: boolean; readOnly?: boolean
   onToggle: () => void; onEdit: () => void; onCopy?: () => void
 }) {
   const late = !task.done && task.due_date && task.due_date < today
   return (
     <div className={`eq-task${task.done ? ' done' : ''}${late ? ' late' : ''}`}>
-      <button type="button" className={`eq-chk${task.done ? ' on' : ''}`} aria-label={task.done ? 'Desmarcar' : 'Marcar como feita'} onClick={onToggle}>
+      <button type="button" disabled={readOnly} className={`eq-chk${task.done ? ' on' : ''}`} aria-label={task.done ? 'Desmarcar' : 'Marcar como feita'} onClick={onToggle}>
         {task.done && <Icon name="check" />}
       </button>
       <div className="eq-tx">
-        <button type="button" className="eq-title" onClick={onEdit}>{task.title}</button>
+        <button type="button" className="eq-title" disabled={readOnly} onClick={onEdit}>{task.title}{task.locked && <span className="eq-lk" title="Trancada"><Icon name="lock" /></span>}</button>
         {task.description && <div className="eq-desc">{task.description}</div>}
         <div className="eq-meta">
           {task.due_date && <span className="chip c-gray"><Icon name="cal" /> {dm(task.due_date)}</span>}
@@ -278,7 +294,7 @@ function TaskCard({ task, today, creator, own, onToggle, onEdit, onCopy }: {
         </div>
         {onCopy && !task.copied_date && <button type="button" className="eq-copy" onClick={onCopy}>Adicionar às minhas Tarefas</button>}
       </div>
-      <button type="button" className="task-dots" aria-label="Editar" onClick={onEdit}><Icon name="pencil" /></button>
+      {!readOnly && <button type="button" className="task-dots" aria-label="Editar" onClick={onEdit}><Icon name="pencil" /></button>}
     </div>
   )
 }

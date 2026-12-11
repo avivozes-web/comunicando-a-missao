@@ -448,3 +448,15 @@ button.task-title { flex: 1; min-width: 0; }
 .member-top .r { display: flex; gap: 6px; }
 .member-top .logout { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .member-main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+/* Logos compactas no topo da tela dos membros */
+.member-top .logos { display: flex; align-items: center; gap: 6px; }
+.member-top .logos img { height: 22px; width: auto; display: block; flex: none; }
+.eq-slot { display: contents; }
+.eq-task.eq-hidden { align-items: center; color: var(--muted); font-size: 13px; background: #f6f7fa; }
+.eq-task.eq-hidden::before { background: #c9cede; }
+.eq-lk { display: inline-flex; margin-left: 6px; vertical-align: middle; color: var(--muted); }
+.eq-lockpick { display: flex; gap: 6px; margin-top: 4px; }
+.eq-lockpick button { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid #d9dcea; background: #fff; color: var(--navy); cursor: pointer; }
+.eq-lockpick button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.eq-hint { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.eq-chk:disabled, .eq-title:disabled { cursor: default; opacity: 1; }
