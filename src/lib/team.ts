@@ -56,7 +56,6 @@ export async function saveTeamTask(task: Partial<TeamTask> & { person_id: string
     title: task.title.trim(),
     description: task.description?.trim() || null,
     due_date: task.due_date || null,
-    locked: Boolean(task.locked),
     ...(task.created_by_person !== undefined ? { created_by_person: task.created_by_person } : {}),
   }
   const result = task.id

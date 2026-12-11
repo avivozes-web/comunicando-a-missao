@@ -12,7 +12,7 @@ type Props = {
   notify?: (message: string) => void
 }
 
-type Draft = { id?: string; person_id: string; title: string; description: string; due_date: string; locked: boolean; canLock: boolean }
+type Draft = { id?: string; person_id: string; title: string; description: string; due_date: string }
 
 export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
@@ -63,9 +63,12 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   if (error && !team) return <p className="err">{error}</p>
   if (!team) return <p className="src">Carregando a equipe…</p>
 
+  // Só a própria raia e as de quem a pessoa cuida (o banco já devolve apenas essas).
   const lanes: TeamPerson[] = [
     ...(me ? [me] : []),
-    ...team.people.filter((person) => person.id !== me?.id).sort((a, b) => a.short_name.localeCompare(b.short_name, 'pt-BR')),
+    ...team.people
+      .filter((person) => person.id !== me?.id && (access.pastor || access.core || team.managed.includes(person.id)))
+      .sort((a, b) => a.short_name.localeCompare(b.short_name, 'pt-BR')),
   ]
   const assignable = lanes.filter((person) => canManage(person.id))
   const nameOf = (id: string | null) => team.people.find((person) => person.id === id)?.short_name || ''
@@ -74,7 +77,7 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   function newTask(personId?: string) {
     const target = personId || me?.id || assignable[0]?.id
     if (!target) return
-    setDraft({ person_id: target, title: '', description: '', due_date: '', locked: false, canLock: true })
+    setDraft({ person_id: target, title: '', description: '', due_date: '', })
   }
 
   async function save() {
@@ -159,11 +162,11 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
               </div>
               {pending.length === 0 && <div className="empty">Nenhuma tarefa aberta.</div>}
               {pending.map((task) => (<div key={task.id} className="eq-slot">
-                {!task.visible ? <LockedCard done={task.done} /> : <TaskCard task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+                <TaskCard task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
                   readOnly={!task.can_edit}
                   onToggle={() => void toggle(task)}
-                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '', locked: Boolean(task.locked), canLock: task.can_edit })}
-                  onCopy={own && access.core && onCopy ? () => setCopying({ task, date: task.due_date || today }) : undefined} />}
+                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '' })}
+                  onCopy={own && access.core && onCopy ? () => setCopying({ task, date: task.due_date || today }) : undefined} />
                 </div>
               ))}
               {done.length > 0 && (
@@ -172,10 +175,10 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
                 </button>
               )}
               {showDone[person.id] && done.map((task) => (<div key={task.id} className="eq-slot">
-                {!task.visible ? <LockedCard done={task.done} /> : <TaskCard task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+                <TaskCard task={task} today={today} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
                   readOnly={!task.can_edit}
                   onToggle={() => void toggle(task)}
-                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '', locked: Boolean(task.locked), canLock: task.can_edit })} />}
+                  onEdit={() => setDraft({ id: task.id, person_id: task.person_id, title: task.title, description: task.description || '', due_date: task.due_date || '' })} />
                 </div>
               ))}
             </section>
@@ -206,15 +209,6 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
                   <label className="field">Data
                     <input className="inp" type="date" value={draft.due_date} onChange={(event) => setDraft({ ...draft, due_date: event.target.value })} />
                   </label>
-                  {draft.canLock && (
-                    <div className="field">Quem vê
-                      <div className="eq-lockpick" role="group" aria-label="Aberta ou trancada">
-                        <button type="button" className={!draft.locked ? 'on' : ''} onClick={() => setDraft({ ...draft, locked: false })}>Aberta</button>
-                        <button type="button" className={draft.locked ? 'on' : ''} onClick={() => setDraft({ ...draft, locked: true })}><Icon name="lock" /> Trancada</button>
-                      </div>
-                      <small className="eq-hint">{draft.locked ? 'Só quem recebe, quem criou, quem cuida da pessoa e o pastor veem. Os outros veem só um cadeado.' : 'Todo mundo da Equipe vê esta tarefa.'}</small>
-                    </div>
-                  )}
                   <label className="field">Para quem
                     <select className="sel" value={draft.person_id} disabled={Boolean(draft.id) || assignable.length < 2} onChange={(event) => setDraft({ ...draft, person_id: event.target.value })}>
                       {assignable.map((person) => <option key={person.id} value={person.id}>{person.short_name}</option>)}
@@ -264,15 +258,6 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   )
 }
 
-function LockedCard({ done }: { done: boolean }) {
-  return (
-    <div className={`eq-task eq-hidden${done ? ' done' : ''}`}>
-      <Icon name="lock" />
-      <span>Tarefa trancada{done ? ' (feita)' : ''}</span>
-    </div>
-  )
-}
-
 function TaskCard({ task, today, creator, own, readOnly, onToggle, onEdit, onCopy }: {
   task: TeamTask; today: string; creator: string; own: boolean; readOnly?: boolean
   onToggle: () => void; onEdit: () => void; onCopy?: () => void
@@ -284,7 +269,7 @@ function TaskCard({ task, today, creator, own, readOnly, onToggle, onEdit, onCop
         {task.done && <Icon name="check" />}
       </button>
       <div className="eq-tx">
-        <button type="button" className="eq-title" disabled={readOnly} onClick={onEdit}>{task.title}{task.locked && <span className="eq-lk" title="Trancada"><Icon name="lock" /></span>}</button>
+        <button type="button" className="eq-title" disabled={readOnly} onClick={onEdit}>{task.title}</button>
         {task.description && <div className="eq-desc">{task.description}</div>}
         <div className="eq-meta">
           {task.due_date && <span className="chip c-gray"><Icon name="cal" /> {dm(task.due_date)}</span>}

@@ -69,3 +69,12 @@ O último ping fica em `central_heartbeat`.
 - Ordem das raias: a própria primeiro, depois as outras em ordem alfabética.
 - O login da equipe avisa qual raia está usando (troca Isabelle/Richard) com `core_set_acting`.
 - Migração: `supabase/migrations/20261211195500_equipe_tarefas_abertas.sql`.
+
+## Atualização 11/12 (v3)
+
+- Cada pessoa vê só a própria raia e as raias de quem ela cuida. As outras pessoas não aparecem, nem o nome. Garantido no banco (`team_can_view_person`, RLS de `team_people`, `team_access` e `team_tasks`, `team_board`).
+- Pastor Wesley vê todo mundo (a própria primeiro, depois em ordem alfabética). Rosângela vê ela, Mariana e Nádia. Hiago vê ele, Isabelle, Richard e Nicolas. O login compartilhado Isabelle/Richard vê as duas raias.
+- Passar tarefa: só para si ou para quem a pessoa cuida (o pastor para todos).
+- Saiu a opção "Trancada" do formulário.
+- Celular: a tela dos membros volta a rolar para baixo; botões de formato da Fábrica com espaço; tabelas largas das Análises rolam dentro do cartão.
+- Migração: `supabase/migrations/20261211201000_equipe_raias_restritas.sql`.

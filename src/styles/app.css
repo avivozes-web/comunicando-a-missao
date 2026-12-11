@@ -464,3 +464,18 @@ button.task-title { flex: 1; min-width: 0; }
 .eq-lockpick button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 .eq-hint { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .eq-chk:disabled, .eq-title:disabled { cursor: default; opacity: 1; }
+
+/* Celular (390px): espaçamento confortável, botões legíveis e nada passando da largura */
+@media (max-width: 860px) {
+  .main { padding: 14px 16px 28px; }
+  .member-main { padding: 16px 14px 28px; }
+  .factory-seg { max-width: 100%; flex-wrap: wrap; }
+  .factory-seg button { padding: 8px 14px; min-height: 36px; }
+  .card.secbox, .mil .card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .equipe .btn, .member-app .btn { min-height: 40px; }
+  .eq-lane { padding: 14px; gap: 10px; }
+  .eq-task { padding: 11px 12px; }
+  .eq-add { width: 34px; height: 34px; }
+  .eq-grid { gap: 14px; }
+  .member-top .logout { padding: 8px 14px; font-size: 13px; }
+}
