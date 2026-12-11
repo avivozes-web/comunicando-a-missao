@@ -1,7 +1,9 @@
 import { Byline, Cover, EditButton, StatusBadge } from '@/components/Bits'
+import { WeekPicker } from '@/components/WeekPicker'
 import { Icon } from '@/components/Icon'
 import { useData } from '@/context/DataContext'
 import { useUi } from '@/context/UiContext'
+import { useState } from 'react'
 import { addDays, dayNumber, startOfWeek, todayISO, weekdayShort, weekTitle } from '@/lib/dates'
 import { isPlaceholder, matchesAccount, needsCoverUpload, postAlert, postsOnDay, timeLabel } from '@/lib/logic'
 import { FORMATS, STATUSES, type Post } from '@/lib/types'
@@ -12,7 +14,9 @@ export function Semana() {
   const data = useData()
   const ui = useUi()
   const today = todayISO()
-  const firstMonday = startOfWeek(today)
+  const thisMonday = startOfWeek(today)
+  const [firstMonday, setFirstMonday] = useState(() => startOfWeek(todayISO()))
+  const offset = Math.round((Date.parse(firstMonday) - Date.parse(thisMonday)) / (7 * 86400000))
   const weeks = Array.from({ length: WEEK_COUNT }, (_, index) => addDays(firstMonday, index * 7))
   const posts = data.bundle.posts.filter((post) => matchesAccount(post.account, ui.filter))
 
@@ -25,6 +29,18 @@ export function Semana() {
           <div className="sub">Os posts que saem, da semana de {weekTitle(firstMonday).replace('Semana ', '')} em diante. Inclui o que já foi postado.</div>
         </div>
         <button type="button" className="btn pri" onClick={() => ui.openPost(null, firstMonday)}><Icon name="plus" /> Novo conteúdo</button>
+      </div>
+      <div className="order-row">
+        <div className="ih week-nav">
+          <button type="button" className="btn" onClick={() => setFirstMonday(addDays(firstMonday, -7))} aria-label="Semana anterior"><Icon name="chevronL" /></button>
+          <div>
+            <div className="eyebrow" style={{ margin: 0 }}>{offset === 0 ? 'Esta semana' : offset === 1 ? 'Semana que vem' : offset === -1 ? 'Semana passada' : 'Semana'}</div>
+            <h2 style={{ fontSize: 16, color: 'var(--navy)', margin: 0 }}>{weekTitle(firstMonday)}</h2>
+          </div>
+          <button type="button" className="btn" onClick={() => setFirstMonday(addDays(firstMonday, 7))} aria-label="Semana seguinte"><Icon name="chevron" /></button>
+          <WeekPicker monday={firstMonday} today={today} onPick={setFirstMonday} />
+          <button type="button" className="btn" disabled={offset === 0} onClick={() => setFirstMonday(thisMonday)}>Hoje</button>
+        </div>
       </div>
       <div className="legend">
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginRight: 4 }}>Status:</span>
