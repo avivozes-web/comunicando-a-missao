@@ -72,10 +72,10 @@ export function Shell() {
   // Pastor: vê tudo, mas nada que grava funciona (o banco também bloqueia).
   function guard(event: ReactMouseEvent | ReactPointerEvent) {
     if (!readOnly) return
-    const el = (event.target as HTMLElement).closest('button, input, select, textarea, label, [contenteditable]') as HTMLElement | null
+    const el = (event.target as HTMLElement).closest('button, input, textarea, label, [contenteditable]') as HTMLElement | null
     if (!el || el.closest('[data-ro-ok], .person-switch, .acc, .equipe, .update-bar')) return
     const text = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`
-    const writes = el.matches('input, select, textarea, label, .bx, .grip, .hrt, .btn-rec, .btn.pri, .nx, .task-dots, .task-go, .task-title')
+    const writes = el.matches('input, textarea, label, .bx, .grip, .hrt, .btn-rec, .btn.pri, .nx, .task-dots, .task-go, .task-title')
       || /salvar|aprovar|ajuste|descartar|gravad|novo|nova|apagar|marcar|adicionar|anexar|criar|lan[çc]ar|arquivar|concluir|desmarcar|enviar|mover|editar|trocar|capa|ligar|vincular|arrastar|feito|feita|pronto|postad/i.test(text)
     if (!writes) return
     event.preventDefault()

@@ -437,8 +437,8 @@ button.task-title { flex: 1; min-width: 0; }
 .eq-done-t { border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--muted); text-align: left; padding: 2px 0; cursor: pointer; }
 .eq-ta { min-height: 72px; resize: vertical; font: inherit; }
 .ro-bar { background: #eef1f8; color: var(--navy); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
-.main.ro input, .main.ro textarea, .main.ro select { pointer-events: none; }
-.main.ro .equipe input, .main.ro .equipe textarea, .main.ro .equipe select { pointer-events: auto; }
+.main.ro input, .main.ro textarea { pointer-events: none; }
+.main.ro .equipe input, .main.ro .equipe textarea { pointer-events: auto; }
 .login-alt { margin-top: 10px; width: 100%; border: 0; background: transparent; color: var(--navy); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: underline; }
 .member-app { min-height: 100vh; background: #f4f5f8; }
 .member-top { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px; background: var(--navy); color: #fff; }
