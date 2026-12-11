@@ -1,0 +1,62 @@
+# Aba Equipe e logins por pessoa
+
+## Quem vê o quê
+
+| Quem | Login | Abas | Na Equipe vê e cria tarefas para |
+| --- | --- | --- | --- |
+| Isabelle e Richard | login da equipe (e-mail), igual antes | todas, sem mudança | a própria raia (a troca Isabelle/Richard vale aqui também) |
+| Pastor Wesley | CPF + senha | Equipe + todas as outras **só para ver** | todo mundo, inclusive ele |
+| Hiago | CPF + senha | só Equipe | ele, Isabelle, Richard, Nicolas |
+| Rosângela | CPF + senha | só Equipe | ela, Mariana, Nádia |
+| Mariana, Nicolas, Nádia | CPF + senha | só Equipe | só a própria |
+
+As raias de quem a pessoa não acompanha aparecem trancadas, só com o número de tarefas abertas.
+Quem recebe uma tarefa pode editar e marcar como feita, mas não apagar. Quem criou, ou quem cuida da pessoa, pode apagar.
+Tarefa que chega para Isabelle/Richard fica só na Equipe; o botão "Adicionar às minhas Tarefas" copia para a aba Tarefas no dia escolhido.
+
+Tudo isso é garantido no banco (RLS), não só na tela. Migração: `supabase/migrations/20261211170000_equipe_multiusuario.sql`.
+Quem cuida de quem fica na tabela `team_access` (manager_id → person_id). O pastor tem `is_pastor = true` em `team_people`.
+
+## Login
+
+- A pessoa digita o CPF e a senha. O app transforma o CPF num e-mail escondido (hash), então o CPF não fica em texto no banco.
+- **Primeiro acesso:** na tela de login, "Primeiro acesso? Crie a sua senha". Funciona só para CPF já cadastrado e que ainda não tem senha.
+  Ninguém precisa mandar senha no chat. A função que cria a conta é a Edge Function `central-primeiro-acesso` (fonte em `supabase/functions/`).
+- **Esqueceu a senha:** zere pelo CPF (abaixo) e a pessoa faz o "Primeiro acesso" de novo.
+
+## Comandos (SQL editor do Supabase, ou pelo assistente)
+
+Cadastrar ou trocar o CPF de alguém (libera o primeiro acesso):
+
+```sql
+select public.central_admin_set_cpf('Rosângela', '00000000000');
+```
+
+Zerar a senha (a pessoa cria outra em "Primeiro acesso"):
+
+```sql
+select public.central_admin_reset_cpf('00000000000');
+```
+
+Remover CPF e login de alguém:
+
+```sql
+select public.central_admin_remove_cpf('Rosângela');
+```
+
+Nova pessoa e quem cuida dela:
+
+```sql
+insert into public.team_people (name, short_name, sort) values ('Nome Completo', 'Apelido', 90);
+insert into public.team_access (manager_id, person_id)
+select m.id, p.id from public.team_people m, public.team_people p where m.name = 'Rosângela' and p.name = 'Nome Completo';
+```
+
+Essas funções só rodam com a service role ou no SQL editor (o app não consegue chamar).
+Também dá pelo terminal: `python3 scripts/central_admin.py cpf "Rosângela"` / `reset` / `remover "Nome"` (pede o CPF escondido).
+**Nunca coloque CPF neste repositório.**
+
+## Manter o banco acordado
+
+`.github/workflows/keepalive.yml` grava um ping (`central_ping`) duas vezes por dia, para o plano grátis do Supabase não pausar a Central.
+O último ping fica em `central_heartbeat`.

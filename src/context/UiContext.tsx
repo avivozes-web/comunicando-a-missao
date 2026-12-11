@@ -34,11 +34,12 @@ type UiValue = {
   setMore: (open: boolean) => void
   notice: string | null
   toast: (message: string) => void
+  readOnly: boolean
 }
 
 const UiContext = createContext<UiValue | null>(null)
 
-export function UiProvider({ children }: { children: ReactNode }) {
+export function UiProvider({ children, readOnly = false }: { children: ReactNode; readOnly?: boolean }) {
   const [filter, setFilter] = useState<Filter>('todas')
   const [person, setPersonState] = useState<Person>(readPerson)
   const [post, setPost] = useState<Post | 'new' | null>(null)
@@ -70,26 +71,29 @@ export function UiProvider({ children }: { children: ReactNode }) {
     post,
     postDate,
     openPost: (next = null, date = null) => {
+      if (readOnly) { toast('Só visualização: aqui você não muda nada.'); return }
       setPost(next ?? 'new')
       setPostDate(date)
     },
     closePost: () => setPost(null),
     idea,
-    openIdea: (next = null) => setIdea(next ?? 'new'),
+    openIdea: (next = null) => { if (readOnly) { toast('Só visualização: aqui você não muda nada.'); return } setIdea(next ?? 'new') },
     closeIdea: () => setIdea(null),
     task,
     taskDate,
     openTask: (next = null, date = null) => {
+      if (readOnly) { toast('Só visualização: aqui você não muda nada.'); return }
       setTask(next ?? 'new')
       setTaskDate(date)
     },
     closeTask: () => setTask(null),
     audio,
-    setAudio,
+    setAudio: (open) => { if (readOnly && open) { toast('Só visualização: aqui você não muda nada.'); return } setAudio(open) },
     more,
     setMore,
     notice,
     toast,
+    readOnly,
   }
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>

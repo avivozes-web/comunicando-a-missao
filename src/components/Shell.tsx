@@ -16,12 +16,18 @@ import { Ideias } from '@/pages/Ideias'
 import { Analises } from '@/pages/Analises'
 import { Seguidores } from '@/pages/Seguidores'
 import { Mil } from '@/pages/Mil'
+import { Equipe } from '@/pages/Equipe'
+import type { TeamTask } from '@/lib/team'
+import type { Task } from '@/lib/types'
+import { uid } from '@/lib/utils'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 
 const NAV = [
   {
     sec: 'Planejar',
     items: [
       { to: '/tarefas', label: 'Tarefas', icon: 'list' },
+      { to: '/equipe', label: 'Equipe', icon: 'users' },
       { to: '/semana', label: 'Semana', icon: 'calx' },
       { to: '/ideias', label: 'Fábrica de Conteúdo', icon: 'bulb' },
     ],
@@ -39,6 +45,7 @@ const NAV = [
 const TITLES: Record<string, string> = {
   '/': 'Tarefas',
   '/tarefas': 'Tarefas',
+  '/equipe': 'Equipe',
   '/semana': 'Semana',
   '/ideias': 'Fábrica de Conteúdo',
   '/analises': 'Análises',
@@ -47,7 +54,7 @@ const TITLES: Record<string, string> = {
 }
 
 export function Shell() {
-  const { signOut } = useAuth()
+  const { signOut, access } = useAuth()
   const data = useData()
   const ui = useUi()
   const location = useLocation()
@@ -60,6 +67,32 @@ export function Shell() {
   const title = TITLES[location.pathname] || 'Tarefas'
   const today = todayISO()
   const alerts = data.bundle.posts.filter((post) => postAlert(post, today))
+  const readOnly = ui.readOnly
+
+  // Pastor: vê tudo, mas nada que grava funciona (o banco também bloqueia).
+  function guard(event: ReactMouseEvent | ReactPointerEvent) {
+    if (!readOnly) return
+    const el = (event.target as HTMLElement).closest('button, input, select, textarea, label, [contenteditable]') as HTMLElement | null
+    if (!el || el.closest('[data-ro-ok], .person-switch, .acc, .equipe, .update-bar')) return
+    const text = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`
+    const writes = el.matches('input, select, textarea, label, .bx, .grip, .hrt, .btn-rec, .btn.pri, .nx, .task-dots, .task-go, .task-title')
+      || /salvar|aprovar|ajuste|descartar|gravad|novo|nova|apagar|marcar|adicionar|anexar|criar|lan[çc]ar|arquivar|concluir|desmarcar|enviar|mover|editar|trocar|capa|ligar|vincular|arrastar|feito|feita|pronto|postad/i.test(text)
+    if (!writes) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.type === 'click') ui.toast('Só visualização: aqui você não muda nada.')
+  }
+
+  async function copyToTarefas(team: TeamTask, date: string): Promise<string> {
+    const id = uid()
+    const task: Task = {
+      id, title: team.title, assignee: access?.coreName || ui.person, account: null, due_date: date, done: false,
+      kind: 'adhoc', rolled_from: null, origin_date: date, post_id: null, idea_id: null, fixed_task_id: null,
+      step: null, badge: 'eventual', note: team.description || null, sort: 60,
+    }
+    await data.saveTask(task)
+    return id
+  }
 
   return (
     <div className="app">
@@ -71,9 +104,11 @@ export function Shell() {
             <div className="bs">a Missão</div>
           </div>
         </div>
-        <button type="button" className="newbtn" onClick={() => ui.openPost(null)}>
-          <Icon name="plus" /> Novo conteúdo
-        </button>
+        {!readOnly && (
+          <button type="button" className="newbtn" onClick={() => ui.openPost(null)}>
+            <Icon name="plus" /> Novo conteúdo
+          </button>
+        )}
         <div className="nav">
           {NAV.map((group) => (
             <div key={group.sec}>
@@ -125,21 +160,23 @@ export function Shell() {
           ))}
         </div>
       )}
-      <main className="main">
+      <main className={`main${readOnly ? ' ro' : ''}`} onClickCapture={guard} onPointerDownCapture={guard}>
         {fresh && (
           <div className="update-bar" role="status">
             <span>Nova versão da Central.</span>
             <button type="button" className="nx" onClick={() => void hardRefresh()}>Atualizar agora</button>
           </div>
         )}
-        {location.pathname === '/tarefas' && <PersonSwitch />}
+        {readOnly && location.pathname !== '/equipe' && <div className="ro-bar">Só visualização: você vê tudo, mas não muda nada aqui. Suas tarefas ficam na aba Equipe.</div>}
+        {(location.pathname === '/tarefas' || (location.pathname === '/equipe' && !readOnly && !access?.coreName)) && <PersonSwitch />}
         {data.loading && <p className="src">Carregando a central…</p>}
         {data.error && <p className="err">{data.error}</p>}
         {!data.loading && (
           <Routes>
-            <Route path="/" element={<Navigate to="/tarefas" replace />} />
+            <Route path="/" element={<Navigate to={readOnly ? '/equipe' : '/tarefas'} replace />} />
             <Route path="/hoje" element={<Navigate to="/tarefas" replace />} />
             <Route path="/tarefas" element={<Tarefas />} />
+            <Route path="/equipe" element={access ? <Equipe access={access} corePerson={ui.person} onCopy={readOnly ? undefined : copyToTarefas} notify={ui.toast} /> : null} />
             <Route path="/semana" element={<Semana />} />
             <Route path="/ano" element={<Navigate to="/tarefas" replace />} />
             <Route path="/ideias" element={<Ideias />} />
@@ -156,7 +193,9 @@ export function Shell() {
       </main>
       <nav className="mobile-tab only-mobile">
         <NavLink to="/tarefas" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="list" /><span>Tarefas</span></NavLink>
-        <button type="button" className="fab" onClick={() => ui.openPost(null)} aria-label="Novo conteúdo"><Icon name="plus" /></button>
+        {readOnly
+          ? <NavLink to="/equipe" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="users" /><span>Equipe</span></NavLink>
+          : <button type="button" className="fab" onClick={() => ui.openPost(null)} aria-label="Novo conteúdo"><Icon name="plus" /></button>}
         <NavLink to="/semana" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="calx" /><span>Semana</span></NavLink>
         <button type="button" className={ui.more ? 'on' : ''} onClick={() => ui.setMore(true)}><Icon name="menu" /><span>Mais</span></button>
       </nav>

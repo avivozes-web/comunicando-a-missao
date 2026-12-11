@@ -83,7 +83,8 @@ async function readFile(file: File): Promise<string> {
   })
 }
 
-export function DataProvider({ children }: { children: ReactNode }) {
+export function DataProvider({ children, readOnly = false }: { children: ReactNode; readOnly?: boolean }) {
+  api.setReadOnly(readOnly)
   const [bundle, setBundle] = useState<Bundle>(api.emptyBundle())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -136,6 +137,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }
 
   async function run(work: (current: Bundle) => Promise<Bundle | void> | Bundle | void) {
+    // Pastor: só visualização. Nada é gravado (o banco também bloqueia).
+    if (readOnly) return
     setError(null)
     try {
       if (PREVIEW) {
@@ -406,7 +409,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }),
     // Ao abrir uma semana qualquer, garante que as tarefas das datas comemorativas dela existem.
     ensureWeekTasks: async (from, to) => {
-      if (PREVIEW) return
+      if (PREVIEW || readOnly) return
       try {
         if ((await api.materializeCommemorative(from, to)) > 0) await reload()
       } catch {

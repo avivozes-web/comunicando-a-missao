@@ -80,14 +80,21 @@ export function normalizeIdea(row: Partial<Idea> & { id: string; status?: string
   }
 }
 
+let readOnlyMode = false
+export function setReadOnly(value: boolean) {
+  readOnlyMode = value
+}
+
 export async function loadBundle(): Promise<Bundle> {
   const today = todayISO()
   const horizon = addDays(today, 21)
-  const [{ error: rollError }, { error: matError }] = await Promise.all([
-    supabase.rpc('rollover_tasks', { p_today: today }),
-    supabase.rpc('materialize_fixed_tasks', { p_from: today, p_to: horizon }),
-  ])
-  await supabase.rpc('materialize_commemorative_tasks', { p_from: today, p_to: addDays(today, 400) })
+  const [{ error: rollError }, { error: matError }] = readOnlyMode
+    ? [{ error: null }, { error: null }]
+    : await Promise.all([
+      supabase.rpc('rollover_tasks', { p_today: today }),
+      supabase.rpc('materialize_fixed_tasks', { p_from: today, p_to: horizon }),
+    ])
+  if (!readOnlyMode) await supabase.rpc('materialize_commemorative_tasks', { p_from: today, p_to: addDays(today, 400) })
   if ((rollError && !missingRpc(rollError.message)) || (matError && !missingRpc(matError.message))) {
     // The list still loads if a helper was not created yet.
   }

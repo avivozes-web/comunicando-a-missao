@@ -403,3 +403,48 @@ button.task-title { flex: 1; min-width: 0; }
 .link-item:hover { background: #f7f8fc; }
 .link-item b { font-size: 14px; }
 .link-item span { font-size: 12px; color: var(--muted); }
+
+/* Equipe */
+.equipe { display: flex; flex-direction: column; gap: 14px; }
+.eq-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+.eq-head h1 { font-size: 26px; font-weight: 700; color: var(--navy); letter-spacing: -.02em; margin: 2px 0; }
+.eq-head .sub { color: var(--muted); font-size: 13.5px; }
+.eq-head .btn.pri { display: inline-flex; align-items: center; gap: 6px; }
+.eq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.eq-lane { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.eq-lane.mine { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.eq-lane.locked { background: #f6f7fa; color: var(--muted); }
+.eq-lh { display: flex; align-items: center; gap: 8px; }
+.eq-lh h2 { font-size: 15px; font-weight: 700; color: var(--navy); margin: 0; flex: 1; }
+.eq-lane.locked .eq-lh h2 { color: var(--muted); }
+.eq-lock { font-size: 13px; }
+.eq-add { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--navy); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.eq-task { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; position: relative; }
+.eq-task::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--orange); }
+.eq-task.done { opacity: .6; }
+.eq-task.done::before { background: #c9cede; }
+.eq-task.done .eq-title { text-decoration: line-through; }
+.eq-task.late { border-color: #f3c0c0; }
+.eq-chk { width: 20px; height: 20px; flex: none; margin-top: 1px; border-radius: 6px; border: 2px solid var(--navy); background: #fff; color: #fff; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.eq-chk.on { background: var(--navy); }
+.eq-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.eq-title { border: 0; background: transparent; padding: 0; text-align: left; font: inherit; font-weight: 600; font-size: 14px; color: var(--navy); cursor: pointer; }
+.eq-desc { font-size: 12.5px; color: var(--muted); white-space: pre-wrap; }
+.eq-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11.5px; color: var(--muted); }
+.eq-meta .chip { display: inline-flex; align-items: center; gap: 4px; }
+.eq-copied { color: var(--navy); font-weight: 600; }
+.eq-copy { align-self: flex-start; border: 0; background: transparent; padding: 2px 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--orange); cursor: pointer; }
+.eq-done-t { border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--muted); text-align: left; padding: 2px 0; cursor: pointer; }
+.eq-ta { min-height: 72px; resize: vertical; font: inherit; }
+.ro-bar { background: #eef1f8; color: var(--navy); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.main.ro input, .main.ro textarea, .main.ro select { pointer-events: none; }
+.main.ro .equipe input, .main.ro .equipe textarea, .main.ro .equipe select { pointer-events: auto; }
+.login-alt { margin-top: 10px; width: 100%; border: 0; background: transparent; color: var(--navy); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: underline; }
+.member-app { min-height: 100vh; background: #f4f5f8; }
+.member-top { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px; background: var(--navy); color: #fff; }
+.member-top .l { display: flex; align-items: center; gap: 10px; }
+.member-top .eb { font-size: 11px; opacity: .8; }
+.member-top .mt { font-size: 18px; font-weight: 700; }
+.member-top .r { display: flex; gap: 6px; }
+.member-top .logout { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.member-main { max-width: 1180px; margin: 0 auto; padding: 16px; }

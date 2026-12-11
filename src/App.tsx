@@ -3,6 +3,7 @@ import { DataProvider } from '@/context/DataContext'
 import { UiProvider } from '@/context/UiContext'
 import { InstallPrompt } from '@/components/InstallPrompt'
 import { Shell } from '@/components/Shell'
+import { MemberShell } from '@/components/MemberShell'
 import { Login } from '@/pages/Login'
 
 export default function App() {
@@ -15,12 +16,14 @@ export default function App() {
 }
 
 function Gate() {
-  const { ready, email } = useAuth()
+  const { ready, email, access } = useAuth()
   if (!ready) return <div className="login-screen" />
-  if (!email) return <Login />
+  if (!email || !access) return <Login />
+  if (!access.core && !access.pastor) return <MemberShell />
+  const readOnly = !access.core
   return (
-    <UiProvider>
-      <DataProvider>
+    <UiProvider readOnly={readOnly}>
+      <DataProvider readOnly={readOnly}>
         <Shell />
       </DataProvider>
     </UiProvider>
