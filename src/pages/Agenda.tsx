@@ -48,7 +48,6 @@ export function Agenda({ access, corePerson, notify }: Props) {
   const from = `${year}-${String(month).padStart(2, '0')}-01`
   const to = cells.filter(Boolean).slice(-1)[0] as string
   const occ = useMemo(() => expandMeetings(meetings, from, to), [meetings, from, to])
-  const missingLater = ['Nicolas', 'Nádia'].filter((n) => !birthdays.some((b) => b.name.toLowerCase().startsWith(n.toLowerCase())))
   const nameOf = (id: string) => team?.people.find((p) => p.id === id)?.short_name || ''
 
   function shift(delta: number) {
@@ -88,18 +87,34 @@ export function Agenda({ access, corePerson, notify }: Props) {
               <span className="ag-dots">
                 {meetsOn(d).length > 0 && <i className="ag-m" />}
                 {tasksOn(d).some((t) => !t.done) && <i className="ag-t" />}
-                {birthOn(d).length > 0 && <i className="ag-b" />}
+                {birthOn(d).length > 0 && <span className="ag-cake" aria-label="Aniversário">🎂</span>}
               </span>
             </button>
           ) : <span key={`e${i}`} className="ag-day empty" />)}
         </div>
-        <div className="ag-legend"><span><i className="ag-m" /> Reunião</span><span><i className="ag-t" /> Prazo de tarefa</span><span><i className="ag-b" /> Aniversário</span></div>
+        <div className="ag-legend"><span><i className="ag-m" /> Reunião</span><span><i className="ag-t" /> Prazo de tarefa</span><span><span className="ag-cake">🎂</span> Aniversário</span></div>
       </section>
 
       <section className="card secbox ag-list">
         <h3>{weekdayShort(selected)} {dm(selected)}</h3>
         {meetsOn(selected).length === 0 && tasksOn(selected).length === 0 && birthOn(selected).length === 0 && <div className="empty">Nada marcado neste dia.</div>}
-        {birthOn(selected).map((b) => <div className="ag-item" key={`b${b.id}`}><Icon name="heart" /> <span>Aniversário de {b.name}</span></div>)}
+        {birthOn(selected).map((b) => (
+          <div className="ag-item" key={`b${b.id}`}>
+            <span className="ag-cake">🎂</span>
+            {editBirth && manager ? (
+              <span className="ag-bedit ag-bedit-day">
+                <input className="inp ag-bname" defaultValue={b.name} aria-label="Nome" onBlur={(e) => { if (e.target.value.trim() && e.target.value.trim() !== b.name) void guard(() => saveBirthday({ ...b, name: e.target.value })) }} />
+                <select className="sel" value={b.birth_day} aria-label={`Dia do aniversário de ${b.name}`} onChange={(e) => void guard(() => saveBirthday({ ...b, birth_day: Number(e.target.value) }))}>
+                  {Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+                </select>
+                <select className="sel" value={b.birth_month} aria-label={`Mês do aniversário de ${b.name}`} onChange={(e) => void guard(() => saveBirthday({ ...b, birth_month: Number(e.target.value) }))}>
+                  {MONTHS_FULL.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                </select>
+                <button type="button" className="eq2-x" aria-label={`Tirar ${b.name}`} onClick={() => { if (window.confirm(`Tirar o aniversário de ${b.name}?`)) void guard(() => deleteBirthday(b.id)) }}><Icon name="x" /></button>
+              </span>
+            ) : <span>Aniversário de {b.name}</span>}
+          </div>
+        ))}
         {meetsOn(selected).map((o) => (
           <div className="ag-item meet" key={`${o.meeting.id}${o.date}`}>
             <Icon name="users" />
@@ -107,6 +122,19 @@ export function Agenda({ access, corePerson, notify }: Props) {
               <small>{o.meeting.participants.map(nameOf).filter(Boolean).join(', ')}</small></span>
           </div>
         ))}
+        {manager && (
+          <div className="ag-bmanage">
+            {!editBirth ? (
+              <button type="button" className="ag-blink" onClick={() => { setEditBirth(true); setNewB({ name: '', day: String(Number(selected.slice(8, 10))), month: String(Number(selected.slice(5, 7))) }) }}>Editar aniversários</button>
+            ) : (
+              <div className="ag-bnew-day">
+                <input className="inp ag-bname" placeholder="Nome do aniversariante" value={newB.name} onChange={(e) => setNewB({ ...newB, name: e.target.value })} />
+                <button type="button" className="btn" onClick={() => { if (!newB.name.trim()) { if (notify) notify('Escreva o nome.'); return } void guard(async () => { await saveBirthday({ name: newB.name, birth_day: Number(selected.slice(8, 10)), birth_month: Number(selected.slice(5, 7)) }); setNewB({ name: '', day: '', month: '' }) }) }}>Adicionar em {dm(selected)}</button>
+                <button type="button" className="ag-blink" onClick={() => setEditBirth(false)}>Pronto</button>
+              </div>
+            )}
+          </div>
+        )}
         {tasksOn(selected).map((t) => (
           <div className={`ag-item${t.done ? ' done' : ''}`} key={t.id}>
             <Icon name="check" />
@@ -115,43 +143,6 @@ export function Agenda({ access, corePerson, notify }: Props) {
         ))}
       </section>
 
-      <section className="card secbox ag-birth">
-        <div className="ag-bh"><h3>Aniversários</h3>{manager && <button type="button" className="btn" onClick={() => setEditBirth(!editBirth)}>{editBirth ? 'Pronto' : 'Editar'}</button>}</div>
-        {birthdays.length === 0 && <div className="empty">Nenhum aniversário cadastrado.</div>}
-        {birthdays.map((b) => (
-          <div className="ag-brow" key={b.id}>
-            {editBirth ? (
-              <>
-                <input className="inp ag-bname" defaultValue={b.name} aria-label="Nome" onBlur={(e) => { if (e.target.value.trim() && e.target.value.trim() !== b.name) void guard(() => saveBirthday({ ...b, name: e.target.value })) }} />
-                <span className="ag-bedit">
-                  <select className="sel" value={b.birth_day} aria-label={`Dia do aniversário de ${b.name}`} onChange={(e) => void guard(() => saveBirthday({ ...b, birth_day: Number(e.target.value) }))}>
-                    {Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-                  </select>
-                  <select className="sel" value={b.birth_month} aria-label={`Mês do aniversário de ${b.name}`} onChange={(e) => void guard(() => saveBirthday({ ...b, birth_month: Number(e.target.value) }))}>
-                    {MONTHS_FULL.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-                  </select>
-                  <button type="button" className="eq2-x" aria-label={`Tirar ${b.name}`} onClick={() => { if (window.confirm(`Tirar o aniversário de ${b.name}?`)) void guard(() => deleteBirthday(b.id)) }}><Icon name="x" /></button>
-                </span>
-              </>
-            ) : <><span>{b.name}</span><span>{String(b.birth_day).padStart(2, '0')}/{String(b.birth_month).padStart(2, '0')}</span></>}
-          </div>
-        ))}
-        {editBirth && (
-          <div className="ag-brow ag-bnew">
-            <input className="inp ag-bname" placeholder="Nome" value={newB.name} onChange={(e) => setNewB({ ...newB, name: e.target.value })} />
-            <span className="ag-bedit">
-              <select className="sel" value={newB.day} aria-label="Dia" onChange={(e) => setNewB({ ...newB, day: e.target.value })}>
-                <option value="">Dia</option>{Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-              </select>
-              <select className="sel" value={newB.month} aria-label="Mês" onChange={(e) => setNewB({ ...newB, month: e.target.value })}>
-                <option value="">Mês</option>{MONTHS_FULL.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-              </select>
-              <button type="button" className="btn" onClick={() => { if (!newB.name.trim() || !newB.day || !newB.month) { if (notify) notify('Escreva o nome, o dia e o mês.'); return } void guard(async () => { await saveBirthday({ name: newB.name, birth_day: Number(newB.day), birth_month: Number(newB.month) }); setNewB({ name: '', day: '', month: '' }) }) }}>Adicionar</button>
-            </span>
-          </div>
-        )}
-        {missingLater.length > 0 && <small className="eq-hint">Falta o aniversário de {missingLater.join(' e de ')}.</small>}
-      </section>
     </div>
   )
 

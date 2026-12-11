@@ -19,7 +19,7 @@ function Gate() {
   const { ready, email, access } = useAuth()
   if (!ready) return <div className="login-screen" />
   if (!email || !access) return <Login />
-  if (!access.core && !access.pastor) return <MemberShell />
+  if (!access.core && !access.pastor && !access.tarefasViewer) return <MemberShell />
   const readOnly = !access.core
   return (
     <UiProvider readOnly={readOnly}>

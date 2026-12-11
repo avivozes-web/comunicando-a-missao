@@ -35,6 +35,7 @@ type DataValue = {
   ensureWeekTasks: (from: string, to: string) => Promise<void>
   saveNarrative: (body: string) => Promise<void>
   saveTraga: (text: string) => Promise<void>
+  reload: () => Promise<void>
 }
 
 const DataContext = createContext<DataValue | null>(null)
@@ -424,6 +425,7 @@ export function DataProvider({ children, readOnly = false }: { children: ReactNo
       }
       await api.saveNarrative(narrative)
     }),
+    reload,
     saveTraga: (text) => run(async (current) => {
       if (!current.goal_config) return current
       const notes: GoalConfig['notes'] = { ...current.goal_config.notes, traga1: text }

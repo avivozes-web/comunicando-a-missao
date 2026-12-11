@@ -81,3 +81,37 @@ export async function removeTeamTask(id: string): Promise<void> {
   if (result.error) throw new Error(result.error.message)
   if (!result.data?.length) throw new Error('Só quem criou ou quem cuida dessa pessoa pode apagar.')
 }
+
+export type Suggestion = {
+  id: string
+  person_id: string
+  title: string
+  description: string | null
+  suggested_date: string
+  status: 'pendente' | 'aceita' | 'recusada'
+  accepted_date: string | null
+  created_by_person: string | null
+  created_at: string
+}
+
+export async function loadSuggestions(): Promise<Suggestion[]> {
+  const r = await supabase.from('team_suggestions').select('id,person_id,title,description,suggested_date,status,accepted_date,created_by_person,created_at').order('created_at', { ascending: false })
+  return r.error ? [] : ((r.data as Suggestion[]) || [])
+}
+export async function suggestTask(personId: string, title: string, description: string, date: string): Promise<void> {
+  const r = await supabase.rpc('team_suggest_task', { p_person: personId, p_title: title, p_description: description || null, p_date: date })
+  if (r.error) throw new Error(r.error.message)
+}
+export async function acceptSuggestion(id: string, date: string): Promise<void> {
+  const r = await supabase.rpc('team_accept_suggestion', { p_id: id, p_date: date })
+  if (r.error) throw new Error(r.error.message)
+}
+export async function declineSuggestion(id: string): Promise<void> {
+  const r = await supabase.rpc('team_decline_suggestion', { p_id: id })
+  if (r.error) throw new Error(r.error.message)
+}
+export type CoreTask = { id: string; title: string; assignee: string; due_date: string; done: boolean }
+export async function loadCoreTasks(): Promise<CoreTask[]> {
+  const r = await supabase.rpc('team_core_tasks')
+  return r.error ? [] : ((r.data as CoreTask[]) || [])
+}

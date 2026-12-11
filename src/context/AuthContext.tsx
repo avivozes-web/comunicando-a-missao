@@ -7,6 +7,7 @@ export type Access = {
   userId: string | null
   core: boolean
   pastor: boolean
+  tarefasViewer: boolean
   personId: string | null
   name: string | null
   shortName: string | null
@@ -24,7 +25,7 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null)
 
-const CORE_ACCESS: Access = { userId: null, core: true, pastor: false, personId: null, name: null, shortName: null, coreName: null }
+const CORE_ACCESS: Access = { userId: null, core: true, pastor: false, tarefasViewer: false, personId: null, name: null, shortName: null, coreName: null }
 
 async function loadAccess(): Promise<Access> {
   const { data, error } = await supabase.rpc('central_whoami')
@@ -34,6 +35,7 @@ async function loadAccess(): Promise<Access> {
     userId: (row.user_id as string) || null,
     core: Boolean(row.core),
     pastor: Boolean(row.pastor),
+    tarefasViewer: Boolean(row.tarefas_viewer),
     personId: (row.person_id as string) || null,
     name: (row.name as string) || null,
     shortName: (row.short_name as string) || null,

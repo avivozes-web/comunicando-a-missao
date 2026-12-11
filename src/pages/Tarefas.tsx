@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AccountChip, FormatChip, StatusBadge } from '@/components/Bits'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Comemorativas } from '@/components/Comemorativas'
+import { MeetingLine, SugestoesImportantes, useCoreMeetings } from '@/components/SugestoesImportantes'
 import { WeekPicker } from '@/components/WeekPicker'
 import { AjusteDialog, authorFromEmail } from '@/components/AjusteDialog'
 import { Icon } from '@/components/Icon'
@@ -40,6 +41,7 @@ export function Tarefas() {
   const thisMonday = startOfWeek(today)
   const offset = Math.round((Date.parse(monday) - Date.parse(thisMonday)) / (7 * 86400000))
   const days = [0, 1, 2, 3, 4, 5, 6].map((index) => addDays(monday, index))
+  const meetings = useCoreMeetings(ui.person)
 
   async function gravado(post?: Post) {
     const target = post || posts
@@ -103,6 +105,7 @@ export function Tarefas() {
         <div className="resumo-k">Resumo do dia</div>
         <div className="resumo mobile-resumo">{summary}</div>
       </div>
+      <SugestoesImportantes person={ui.person} readOnly={ui.readOnly} onAdded={() => data.reload()} />
       {!richard && <section className="card secbox queue">
         <div className="bh">
           <h2><Icon name="flag" /> Esperando você</h2>
@@ -154,8 +157,9 @@ export function Tarefas() {
           <span className="pill">{openToday.length} {openToday.length === 1 ? 'tarefa' : 'tarefas'}</span>
         </div>
         <div className="hgrid">
+          {meetings.filter((o) => o.date === today).map((o) => <MeetingLine key={`${o.meeting.id}-${o.date}`} occ={o} />)}
           {openToday.map((task) => <TaskCard key={task.id} task={task} onLink={() => setLinkTask(task)} />)}
-          {openToday.length === 0 && <div className="tc ghost"><div className="tt">Nada pendente hoje.</div></div>}
+          {openToday.length === 0 && meetings.filter((o) => o.date === today).length === 0 && <div className="tc ghost"><div className="tt">Nada pendente hoje.</div></div>}
         </div>
       </div>
       <div className="order-row">
@@ -186,6 +190,7 @@ export function Tarefas() {
                 setOrder={setOrder}
                 onLink={setLinkTask}
                 tasks={tasks.filter((task) => asDate(task.due_date) === date)}
+                meetings={meetings.filter((o) => o.date === date)}
                 posts={postsOnDay(posts, date)}
               />
             ))}
@@ -264,7 +269,7 @@ function moveItem(list: Task[], from: number, to: number): Task[] {
   return next
 }
 
-function DayColumn({ date, tasks, posts, order, setOrder, onLink }: { date: string; tasks: Task[]; posts: Post[]; order: Order; setOrder: (order: Order) => void; onLink: (task: Task) => void }) {
+function DayColumn({ date, tasks, meetings = [], posts, order, setOrder, onLink }: { meetings?: import('@/lib/meetings').Occurrence[]; date: string; tasks: Task[]; posts: Post[]; order: Order; setOrder: (order: Order) => void; onLink: (task: Task) => void }) {
   const data = useData()
   const ui = useUi()
   const weekend = weekdayShort(date) === 'sáb' || weekdayShort(date) === 'dom'
@@ -323,6 +328,7 @@ function DayColumn({ date, tasks, posts, order, setOrder, onLink }: { date: stri
         <button type="button" className="day-add" aria-label={`Adicionar tarefa em ${dayLabel(date)}`} title="Adicionar tarefa neste dia" onClick={() => ui.openTask(null, date)}><Icon name="plus" size={13} /></button>
       </div>
       <div className="list">
+        {meetings.map((o) => <MeetingLine key={`${o.meeting.id}-${o.date}`} occ={o} />)}
         {list.map((task, index) => <TaskCard key={task.id} task={task} drag={(event) => begin(event, index)} onLink={() => onLink(task)} />)}
         {weekend && list.length === 0 && posts.length === 0 && <div className="tc ghost"><div className="tt">Folga</div></div>}
         {posts.map((post) => (

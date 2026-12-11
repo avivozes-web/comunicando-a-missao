@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { hardRefresh, onNewVersion } from '@/lib/pwa'
 import { Logos } from './Logos'
@@ -44,6 +44,17 @@ const NAV = [
   },
 ]
 
+const NAV_TAREFAS = [
+  {
+    sec: 'Equipe',
+    items: [
+      { to: '/equipe', label: 'Equipe', icon: 'users' },
+      { to: '/agenda', label: 'Agenda', icon: 'cal' },
+      { to: '/tarefas', label: 'Tarefas', icon: 'list' },
+    ],
+  },
+]
+
 const TITLES: Record<string, string> = {
   '/': 'Tarefas',
   '/tarefas': 'Tarefas',
@@ -61,6 +72,8 @@ export function Shell() {
   const data = useData()
   const ui = useUi()
   const location = useLocation()
+  const navigate = useNavigate()
+  const tarefasOnly = Boolean(access?.tarefasViewer && !access.core && !access.pastor)
   const [bell, setBell] = useState(false)
   const [fresh, setFresh] = useState(false)
   useEffect(() => {
@@ -113,7 +126,7 @@ export function Shell() {
           </button>
         )}
         <div className="nav">
-          {NAV.map((group) => (
+          {(tarefasOnly ? NAV_TAREFAS : NAV).map((group) => (
             <div key={group.sec}>
               <div className="sec">{group.sec}</div>
               {group.items.map((item) => (
@@ -179,19 +192,19 @@ export function Shell() {
             <Route path="/" element={<Navigate to={readOnly ? '/equipe' : '/tarefas'} replace />} />
             <Route path="/hoje" element={<Navigate to="/tarefas" replace />} />
             <Route path="/tarefas" element={<Tarefas />} />
-            <Route path="/equipe" element={access ? <Equipe access={access} corePerson={ui.person} onCopy={readOnly ? undefined : copyToTarefas} notify={ui.toast} /> : null} />
+            <Route path="/equipe" element={access ? <Equipe access={access} corePerson={ui.person} onCopy={readOnly ? undefined : copyToTarefas} notify={ui.toast} canOpenTarefas={Boolean(access.core || access.pastor || access.tarefasViewer)} onOpenTarefas={(who) => { ui.setPerson(who); navigate('/tarefas') }} /> : null} />
             <Route path="/agenda" element={access ? <Agenda access={access} corePerson={ui.person} notify={ui.toast} /> : null} />
-            <Route path="/semana" element={<Semana />} />
+            <Route path="/semana" element={tarefasOnly ? <Navigate to="/equipe" replace /> : <Semana />} />
             <Route path="/ano" element={<Navigate to="/tarefas" replace />} />
-            <Route path="/ideias" element={<Ideias />} />
+            <Route path="/ideias" element={tarefasOnly ? <Navigate to="/equipe" replace /> : <Ideias />} />
             <Route path="/narrativa" element={<Navigate to="/tarefas" replace />} />
             <Route path="/biblioteca" element={<Navigate to="/tarefas" replace />} />
             <Route path="/reels" element={<Navigate to="/tarefas" replace />} />
             <Route path="/carrosseis" element={<Navigate to="/tarefas" replace />} />
             <Route path="/stories" element={<Navigate to="/tarefas" replace />} />
-            <Route path="/analises" element={<Analises />} />
-            <Route path="/seguidores" element={<Seguidores />} />
-            <Route path="/mil" element={<Mil />} />
+            <Route path="/analises" element={tarefasOnly ? <Navigate to="/equipe" replace /> : <Analises />} />
+            <Route path="/seguidores" element={tarefasOnly ? <Navigate to="/equipe" replace /> : <Seguidores />} />
+            <Route path="/mil" element={tarefasOnly ? <Navigate to="/equipe" replace /> : <Mil />} />
           </Routes>
         )}
       </main>
@@ -200,14 +213,16 @@ export function Shell() {
         {readOnly
           ? <NavLink to="/equipe" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="users" /><span>Equipe</span></NavLink>
           : <button type="button" className="fab" onClick={() => ui.openPost(null)} aria-label="Novo conteúdo"><Icon name="plus" /></button>}
-        <NavLink to="/semana" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="calx" /><span>Semana</span></NavLink>
+        {tarefasOnly
+          ? <NavLink to="/agenda" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="cal" /><span>Agenda</span></NavLink>
+          : <NavLink to="/semana" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="calx" /><span>Semana</span></NavLink>}
         <button type="button" className={ui.more ? 'on' : ''} onClick={() => ui.setMore(true)}><Icon name="menu" /><span>Mais</span></button>
       </nav>
       {ui.more && (
         <div className="more-sheet only-mobile">
           <div className="more-card">
             <div className="bh"><h2>Mais</h2><button type="button" className="xb" onClick={() => ui.setMore(false)}><Icon name="x" /></button></div>
-            {NAV.flatMap((group) => group.items).map((item) => (
+            {(tarefasOnly ? NAV_TAREFAS : NAV).flatMap((group) => group.items).map((item) => (
               <NavLink key={item.to} to={item.to} onClick={() => ui.setMore(false)}>
                 <Icon name={item.icon} /> {item.label}
               </NavLink>

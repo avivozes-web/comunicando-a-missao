@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Icon } from '@/components/Icon'
 import type { Access } from '@/context/AuthContext'
-import { addDays, dm, startOfWeek, todayISO, weekdayShort } from '@/lib/dates'
-import { loadTeam, setCoreActing, markCopied, removeTeamTask, saveTeamTask, setTeamTaskDone, type TeamData, type TeamPerson, type TeamTask } from '@/lib/team'
+import { addDays, dm, longDate, startOfWeek, todayISO, weekdayShort } from '@/lib/dates'
+import { loadTeam, setCoreActing, markCopied, removeTeamTask, saveTeamTask, setTeamTaskDone, loadSuggestions, suggestTask, declineSuggestion, loadCoreTasks, type Suggestion, type CoreTask, type TeamData, type TeamPerson, type TeamTask } from '@/lib/team'
 import {
   addCheck, canCreateMeeting, deleteMeeting, expandMeetings, loadCandidates, loadChecks, loadMeetings, noteFor, removeCheck, saveMeeting, saveNote, skipOccurrence, toggleCheck,
   type Candidate, type Meeting, type Occurrence, type RepeatKind, type TaskCheck,
@@ -15,6 +15,8 @@ type Props = {
   onCopy?: (task: TeamTask, date: string) => Promise<string>
   notify?: (message: string) => void
   onOpenAgenda?: () => void
+  canOpenTarefas?: boolean
+  onOpenTarefas?: (who: 'Isabelle' | 'Richard') => void
 }
 
 type Draft = { id?: string; person_id: string; title: string; description: string; due_date: string; checks: string[] }
@@ -32,7 +34,7 @@ export function repeatLabel(m: Meeting): string {
   return ''
 }
 
-export function Equipe({ access, corePerson, onCopy, notify }: Props) {
+export function Equipe({ access, corePerson, onCopy, notify, canOpenTarefas, onOpenTarefas }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [checks, setChecks] = useState<TaskCheck[]>([])
@@ -48,6 +50,9 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [showWeek, setShowWeek] = useState(() => new Date(`${todayISO()}T12:00:00Z`).getUTCDay() === 1)
   const [busy, setBusy] = useState(false)
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [coreTasks, setCoreTasks] = useState<CoreTask[]>([])
+  const [openPerson, setOpenPerson] = useState<string | null>(null)
   const toast = notify || ((message: string) => setError(message))
 
   const actingName = access.core ? (access.coreName || corePerson || 'Isabelle') : null
@@ -55,8 +60,8 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   async function refresh() {
     try {
       if (actingName) await setCoreActing(actingName).catch(() => undefined)
-      const [t, m, c, cm] = await Promise.all([loadTeam(), loadMeetings().catch(() => []), loadChecks().catch(() => []), canCreateMeeting().catch(() => false)])
-      setTeam(t); setMeetings(m); setChecks(c); setCanMeet(cm)
+      const [t, m, c, cm, sg, ct] = await Promise.all([loadTeam(), loadMeetings().catch(() => []), loadChecks().catch(() => []), canCreateMeeting().catch(() => false), loadSuggestions().catch(() => []), loadCoreTasks().catch(() => [])])
+      setTeam(t); setMeetings(m); setChecks(c); setCanMeet(cm); setSuggestions(sg); setCoreTasks(ct)
       if (cm) setCandidates(await loadCandidates().catch(() => []))
       setError(null)
     } catch (err) {
@@ -97,7 +102,8 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
       .filter((person) => person.id !== me?.id && (access.pastor || access.core || team.managed.includes(person.id)))
       .sort((a, b) => a.short_name.localeCompare(b.short_name, 'pt-BR')),
   ]
-  const assignable = lanes.filter((person) => canManage(person.id))
+  // O login compartilhado (Isabelle/Richard) não sugere tarefa para si mesmo: usa a aba Tarefas.
+  const assignable = lanes.filter((person) => canManage(person.id) && !(access.core && me && person.id === me.id && person.core_name))
   const nameOf = (id: string | null) => team.people.find((person) => person.id === id)?.short_name || candidates.find((c) => c.id === id)?.short_name || ''
   const today = todayISO()
   const weekEnd = addDays(startOfWeek(today), 6)
@@ -118,7 +124,7 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
   const myMeetToday = me ? meetingsOf(me.id).filter((o) => o.date === today) : []
 
   function newTask(personId?: string) {
-    const target = personId || me?.id || assignable[0]?.id
+    const target = personId || (me && assignable.some((p) => p.id === me.id) ? me.id : assignable[0]?.id) || me?.id
     if (!target) return
     setPlusOpen(false)
     setDraft({ person_id: target, title: '', description: '', due_date: '', checks: [] })
@@ -151,6 +157,15 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
 
   async function save() {
     if (!draft || !draft.title.trim()) { toast('Escreva o título da tarefa.'); return }
+    const target = team?.people.find((person) => person.id === draft.person_id)
+    if (!draft.id && target?.core_name) {
+      if (!draft.due_date) { toast('Escolha a data sugerida.'); return }
+      await run(async () => {
+        await suggestTask(draft.person_id, draft.title, draft.description, draft.due_date)
+        setDraft(null)
+      }, `Sugestão enviada para ${target.short_name}. Aparece como "Importante" na aba Tarefas.`)
+      return
+    }
     await run(async () => {
       const id = await saveTeamTask({ id: draft.id, person_id: draft.person_id, title: draft.title, description: draft.description, due_date: draft.due_date, ...(draft.id ? {} : { created_by_person: me?.id || null }) })
       let sort = checks.filter((c) => c.task_id === id).length
@@ -195,19 +210,152 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
     { key: 'hoje', label: 'Hoje' }, { key: 'semana', label: 'Esta semana' }, { key: 'depois', label: 'Depois' },
   ]
 
-  return (
-    <div className="equipe eq2">
-      <div className="eq-head eq2-head">
-        <div>
-          <div className="eyebrow">Equipe</div>
-          <h1>{me ? `Olá, ${me.short_name}` : 'Tarefas da equipe'}</h1>
-          <div className="eq2-sum">
-            <span><Icon name="check" /> {myToday.length === 0 ? 'Nenhuma tarefa para hoje' : `${myToday.length} ${myToday.length === 1 ? 'tarefa' : 'tarefas'} para hoje`}{myMeetToday.length > 0 && ` · ${myMeetToday.length} ${myMeetToday.length === 1 ? 'reunião' : 'reuniões'} hoje`}</span>
-            <span><Icon name="users" /> {nextMeeting ? `Próxima reunião: ${nextMeeting.meeting.title} · ${nextMeeting.date === today ? 'hoje' : `${weekdayShort(nextMeeting.date)} ${dm(nextMeeting.date)}`}${nextMeeting.meeting.meet_time ? ` às ${nextMeeting.meeting.meet_time}` : ''}` : 'Nenhuma reunião marcada'}</span>
+  const isCorePerson = (person: TeamPerson) => Boolean(person.core_name)
+  const coreTasksOf = (person: TeamPerson) => coreTasks.filter((t) => (person.core_name === 'Richard' ? /richard/i.test(t.assignee || '') : true))
+  const todayCount = (person: TeamPerson) => isCorePerson(person)
+    ? coreTasksOf(person).filter((t) => !t.done && t.due_date === today).length
+    : team.tasks.filter((t) => t.person_id === person.id && !t.done && t.due_date && t.due_date <= today).length
+  const lateCountOf = (person: TeamPerson) => isCorePerson(person)
+    ? coreTasksOf(person).filter((t) => !t.done && t.due_date < today).length
+    : team.tasks.filter((t) => t.person_id === person.id && !t.done && t.due_date && t.due_date < today).length
+  const others = lanes.filter((person) => person.id !== me?.id)
+  const opened = openPerson ? lanes.find((person) => person.id === openPerson) || null : null
+  const focus = opened || me || lanes[0] || null
+
+  function openCard(person: TeamPerson) {
+    if (isCorePerson(person) && canOpenTarefas && onOpenTarefas && person.core_name) { onOpenTarefas(person.core_name === 'Richard' ? 'Richard' : 'Isabelle'); return }
+    setOpenPerson(person.id)
+  }
+
+  const sugList = (person: TeamPerson) => {
+    const sug = suggestions.filter((x) => x.person_id === person.id && x.status !== 'recusada')
+    if (!sug.length) return null
+    return (
+      <div className="eq3-sug">
+        <div className="eq2-gl">Tarefas sugeridas</div>
+        {sug.map((x) => (
+          <div className="eq3-sug-i" key={x.id}>
+            <span><strong>{x.title}</strong><small>{x.status === 'aceita' && x.accepted_date ? `Aceita, no dia ${dm(x.accepted_date)}` : `Esperando resposta · sugerida para ${dm(x.suggested_date)}`}{x.created_by_person && x.created_by_person !== me?.id ? ` · de ${nameOf(x.created_by_person)}` : ''}</small></span>
+            {x.status === 'pendente' && (access.core || x.created_by_person === me?.id) && (
+              <button type="button" className="btn" onClick={() => { if (window.confirm('Cancelar esta sugestão?')) void run(() => declineSuggestion(x.id), 'Sugestão cancelada.') }}>Cancelar</button>
+            )}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  const renderDay = (person: TeamPerson, opts: { back?: boolean }) => {
+    const own = person.id === me?.id
+    const manages = canManage(person.id)
+    const core = isCorePerson(person)
+    const tasks = team.tasks.filter((task) => task.person_id === person.id)
+    const pending = tasks.filter((task) => !task.done)
+    const done = tasks.filter((task) => task.done)
+    const meets = meetingsOf(person.id)
+    const meetsToday = meets.filter((o) => o.date === today)
+    const todayTasks = pending.filter((task) => task.due_date && task.due_date <= today)
+    const later = pending.filter((task) => !(task.due_date && task.due_date <= today))
+    const sug = core ? suggestions.filter((x) => x.person_id === person.id && x.status !== 'recusada') : []
+    const card = (task: TeamTask) => (
+      <TaskCard key={task.id} task={task} today={today} checks={checks.filter((c) => c.task_id === task.id)} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
+        readOnly={!task.can_edit}
+        onToggle={() => void run(() => setTeamTaskDone(task.id, !task.done))}
+        onEdit={() => editTask(task)}
+        onCopy={own && access.core && onCopy ? () => setCopying({ task, date: task.due_date || today }) : undefined} />
+    )
+    const summary = `${todayTasks.length === 0 ? 'Nenhuma tarefa para hoje' : `${todayTasks.length} ${todayTasks.length === 1 ? 'tarefa' : 'tarefas'} para hoje`}${meetsToday.length ? ` · ${meetsToday.length} ${meetsToday.length === 1 ? 'reunião' : 'reuniões'} hoje` : ''}`
+    return (
+      <div className="eq3-day" key={person.id}>
+        {opts.back && <button type="button" className="btn eq3-back" onClick={() => setOpenPerson(null)}><Icon name="chevronL" /> Voltar para a equipe</button>}
+        <div className="hero eq3-hero">
+          <div style={{ position: 'relative', zIndex: 1 }}>
+            <div className="eyebrow">{longDate(today)}</div>
+            <h1>{opts.back ? person.short_name : `Olá, ${person.short_name}`}</h1>
+            <div className="resumo-k">Resumo do dia</div>
+            <div className="resumo">{core ? `${person.short_name} usa a aba Tarefas.` : summary}</div>
+          </div>
+          <div className="actions">
+            {core && canOpenTarefas && onOpenTarefas && person.core_name && (
+              <button type="button" className="btn" onClick={() => onOpenTarefas(person.core_name === 'Richard' ? 'Richard' : 'Isabelle')}><Icon name="list" /> Ver tarefas</button>
+            )}
+            {manages && (!core || !access.core || person.core_name === 'Richard') && (
+              <button type="button" className="btn pri" onClick={() => newTask(person.id)}><Icon name="plus" /> {core ? 'Sugerir tarefa' : 'Tarefa'}</button>
+            )}
           </div>
         </div>
+
+        {core ? (
+          <section className="card secbox eq3-core">
+            <p className="eq3-core-t">As tarefas de {person.short_name} ficam na aba Tarefas.</p>
+            {canOpenTarefas && onOpenTarefas && person.core_name && (
+              <button type="button" className="btn pri" onClick={() => onOpenTarefas(person.core_name === 'Richard' ? 'Richard' : 'Isabelle')}><Icon name="list" /> Ver tarefas</button>
+            )}
+            {sugList(person)}
+          </section>
+        ) : (
+          <>
+            <div className="hojebox">
+              <div className="ht">
+                <h2><Icon name="sun" /> Hoje · {weekdayShort(today)} {dm(today)}</h2>
+                <span className="pill">{todayTasks.length + meetsToday.length} {todayTasks.length + meetsToday.length === 1 ? 'item' : 'itens'}</span>
+              </div>
+              <div className="eq3-list">
+                {meetsToday.map((o) => <MeetingCard key={`${o.meeting.id}-${o.date}`} occ={o} today={today} onOpen={() => setOpenMeeting(o)} />)}
+                {todayTasks.map(card)}
+                {todayTasks.length === 0 && meetsToday.length === 0 && <div className="eq3-none">Nada pendente hoje.</div>}
+              </div>
+            </div>
+            <section className="card secbox eq3-rest">
+              <div className="bh"><h2>Próximas tarefas</h2><span className="pill">{later.length}</span></div>
+              <div className="eq3-list">
+                {meets.filter((o) => o.date > today).map((o) => <MeetingCard key={`${o.meeting.id}-${o.date}`} occ={o} today={today} onOpen={() => setOpenMeeting(o)} />)}
+                {later.map(card)}
+                {later.length === 0 && meets.filter((o) => o.date > today).length === 0 && <div className="empty">Nenhuma tarefa para os próximos dias.</div>}
+              </div>
+              {done.length > 0 && (
+                <button type="button" className="eq-done-t" onClick={() => setShowDone({ ...showDone, [person.id]: !showDone[person.id] })}>
+                  {showDone[person.id] ? 'Esconder feitas' : `Feitas (${done.length})`}
+                </button>
+              )}
+              {showDone[person.id] && <div className="eq3-list">{done.map(card)}</div>}
+            </section>
+          </>
+        )}
       </div>
+    )
+  }
+
+  return (
+    <div className="equipe eq2 eq3">
       {error && <p className="err">{error}</p>}
+      {focus && renderDay(focus, { back: Boolean(opened) })}
+
+      {!opened && others.length > 0 && (
+        <section className="eq3-team">
+          <h2>Minha equipe</h2>
+          <div className="eq3-cards">
+            {others.map((person) => {
+              const core = isCorePerson(person)
+              const goesTarefas = core && canOpenTarefas && onOpenTarefas
+              return (
+                <div className="eq3-card" key={person.id}>
+                  <button type="button" className="eq3-card-main" onClick={() => openCard(person)}>
+                    <strong>{person.short_name}</strong>
+                    {goesTarefas
+                      ? <span className="eq3-ver"><Icon name="list" /> Ver tarefas</span>
+                      : <span className="eq3-counts"><span>{todayCount(person)} hoje</span><span className={lateCountOf(person) ? 'late' : ''}>{lateCountOf(person)} atrasada{lateCountOf(person) === 1 ? '' : 's'}</span></span>}
+                  </button>
+                  {canManage(person.id) && (!core || !access.core || person.core_name === 'Richard') && (
+                    <button type="button" className="eq-add" aria-label={`${core ? 'Sugerir tarefa' : 'Nova tarefa'} para ${person.short_name}`} onClick={() => newTask(person.id)}><Icon name="plus" /></button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {others.filter(isCorePerson).map((person) => { const l = sugList(person); return l ? <div className="card secbox eq3-sugcard" key={`s${person.id}`}><strong>{person.short_name}</strong>{l}</div> : null })}
+        </section>
+      )}
 
       <section className="eq2-week">
         <button type="button" className="eq2-week-h" onClick={() => setShowWeek(!showWeek)} aria-expanded={showWeek}>
@@ -232,75 +380,15 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
         )}
       </section>
 
-      <div className="eq-grid">
-        {lanes.map((person) => {
-          const manages = canManage(person.id)
-          const own = person.id === me?.id
-          const tasks = team.tasks.filter((task) => task.person_id === person.id)
-          const pending = tasks.filter((task) => !task.done)
-          const done = tasks.filter((task) => task.done)
-          const meets = meetingsOf(person.id)
-          const closed = Boolean(collapsed[person.id])
-          const lateCount = pending.filter((t) => t.due_date && t.due_date < today).length
-          return (
-            <section className={`eq-lane eq2-lane${own ? ' mine' : ''}`} key={person.id}>
-              <div className="eq-lh">
-                <button type="button" className="eq2-fold" onClick={() => setCollapsed({ ...collapsed, [person.id]: !closed })} aria-expanded={!closed}>
-                  <Icon name={closed ? 'chevron' : 'chevronL'} />
-                  <h2>{own ? `${person.short_name} (você)` : person.short_name}</h2>
-                </button>
-                {lateCount > 0 && <span className="eq2-late-n">{lateCount} atrasada{lateCount > 1 ? 's' : ''}</span>}
-                <span className="pill">{pending.length}</span>
-                {manages && <button type="button" className="eq-add" aria-label={`Nova tarefa para ${person.short_name}`} onClick={() => newTask(person.id)}><Icon name="plus" /></button>}
-              </div>
-              {!closed && (
-                <>
-                  {pending.length === 0 && meets.length === 0 && <div className="empty">Nenhuma tarefa aberta.</div>}
-                  {GROUPS.map((group) => {
-                    const list = pending.filter((task) => groupOf(task) === group.key)
-                    const mlist = meets.filter((o) => (group.key === 'hoje' ? o.date <= today : group.key === 'semana' ? o.date > today && o.date <= weekEnd : o.date > weekEnd))
-                    if (!list.length && !mlist.length) return null
-                    return (
-                      <div className="eq2-group" key={group.key}>
-                        <div className="eq2-gl">{group.label}</div>
-                        {mlist.map((o) => <MeetingCard key={`${o.meeting.id}-${o.date}`} occ={o} today={today} onOpen={() => setOpenMeeting(o)} />)}
-                        {list.map((task) => (
-                          <TaskCard key={task.id} task={task} today={today} checks={checks.filter((c) => c.task_id === task.id)} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
-                            readOnly={!task.can_edit}
-                            onToggle={() => void run(() => setTeamTaskDone(task.id, !task.done))}
-                            onEdit={() => editTask(task)}
-                            onCopy={own && access.core && onCopy ? () => setCopying({ task, date: task.due_date || today }) : undefined} />
-                        ))}
-                      </div>
-                    )
-                  })}
-                  {done.length > 0 && (
-                    <button type="button" className="eq-done-t" onClick={() => setShowDone({ ...showDone, [person.id]: !showDone[person.id] })}>
-                      {showDone[person.id] ? 'Esconder feitas' : `Feitas (${done.length})`}
-                    </button>
-                  )}
-                  {showDone[person.id] && done.map((task) => (
-                    <TaskCard key={task.id} task={task} today={today} checks={checks.filter((c) => c.task_id === task.id)} creator={task.created_by_person === task.person_id ? '' : nameOf(task.created_by_person)} own={own}
-                      readOnly={!task.can_edit}
-                      onToggle={() => void run(() => setTeamTaskDone(task.id, !task.done))}
-                      onEdit={() => editTask(task)} />
-                  ))}
-                </>
-              )}
-            </section>
-          )
-        })}
-      </div>
-
       {(assignable.length > 0 || canMeet) && (
         <div className="eq2-fab-wrap">
           {plusOpen && (
             <div className="eq2-fab-menu">
-              {assignable.length > 0 && <button type="button" onClick={() => newTask()}><Icon name="check" /> Tarefa</button>}
+              {assignable.length > 0 && <button type="button" onClick={() => newTask(opened?.id)}><Icon name="check" /> Tarefa</button>}
               {canMeet && <button type="button" onClick={newMeeting}><Icon name="users" /> Reunião</button>}
             </div>
           )}
-          <button type="button" className="eq2-fab" aria-label="Criar tarefa ou reunião" onClick={() => (canMeet ? setPlusOpen(!plusOpen) : newTask())}><Icon name="plus" /></button>
+          <button type="button" className="eq2-fab" aria-label="Criar tarefa ou reunião" onClick={() => (canMeet ? setPlusOpen(!plusOpen) : newTask(opened?.id))}><Icon name="plus" /></button>
         </div>
       )}
 
@@ -325,7 +413,7 @@ export function Equipe({ access, corePerson, onCopy, notify }: Props) {
                   <textarea className="inp eq-ta" rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
                 </label>
                 <div className="form-grid">
-                  <label className="field">Data
+                  <label className="field">{!draft.id && team.people.find((person) => person.id === draft.person_id)?.core_name ? 'Data sugerida' : 'Data'}
                     <input className="inp" type="date" value={draft.due_date} onChange={(event) => setDraft({ ...draft, due_date: event.target.value })} />
                   </label>
                   <label className="field">Para quem

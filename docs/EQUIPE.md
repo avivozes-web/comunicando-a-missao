@@ -91,3 +91,14 @@ O último ping fica em `central_heartbeat`.
 - **Aniversários:** lista própria (`team_birthday_list`, nome + dia/mês), porque inclui pessoas que não são da equipe. Todos veem; gestores e Isabelle adicionam, editam e tiram. Cadastrados: Richard 12/01, Pastor Wesley 02/02, Isabelle 23/03, Pastor Oscar 29/03, Isabely (filha do Pr. Wesley) 10/05, Rosângela 18/05, Mariana 29/05, Hiago 07/07, Luzeni 03/12. Faltam Nicolas e Nádia.
 - **Resumo da semana:** seção na Equipe, aberta às segundas, com o que cada pessoa visível fez na semana passada e o que está atrasado.
 - Migrações: `20261211203000_equipe_fase2.sql`, `20261211204500_agenda_aniversarios.sql`, `20261211205000_reunioes_retorno_insert.sql`.
+
+## Fase 3 (11/12)
+
+- **Equipe no visual da aba Tarefas:** data por extenso, "Olá, [nome]" com o resumo do dia, bloco azul **Hoje** só com os itens de hoje (tarefas e reuniões) e **Próximas tarefas** embaixo. As raias longas que abriam e fechavam saíram. O **+**, as reuniões, o checklist e o **Resumo da semana** continuam.
+- **Gestores** (Pastor, Rosângela, Hiago) veem o próprio dia em cima e, embaixo, **Minha equipe**: um cartão por pessoa com nome, quantas tarefas hoje e quantas atrasadas. Tocar no cartão abre o dia dessa pessoa no mesmo visual, com o botão "Voltar para a equipe".
+- **Isabelle e Richard:** no lugar das tarefas, aparece só o botão **Ver tarefas**, que leva à aba Tarefas na pessoa certa. O cartão deles em Minha equipe também leva à aba Tarefas. O **+** continua nos cartões deles (para quem cuida deles).
+- **Sugestão de tarefa:** quando o pastor, o Hiago ou a Isabelle (para o Richard) usa o **+** para Isabelle ou Richard, o formulário pede a "Data sugerida" e cria uma sugestão (`team_suggestions`), não uma tarefa. Na aba Tarefas aparece um cartão **Importante**: "[quem deu] deu essa tarefa pra você", título, detalhes e "Sugeriu encaixar no dia DD/MM", com **Adicionar nesse dia** e **Mudar data**. Depois de adicionar, a tarefa entra na aba Tarefas dessa pessoa e o aviso some. Quem sugeriu vê a situação na Equipe ("Esperando resposta" ou "Aceita, no dia DD/MM") e pode cancelar uma sugestão pendente. O login Isabelle/Richard não sugere para si mesmo.
+- **Reuniões** de Isabelle e Richard aparecem na aba Tarefas (bloco Hoje e agenda).
+- **Hiago** vê a aba Tarefas só para leitura (`tarefas_viewer`), para o "Ver tarefas" funcionar. As outras abas continuam fechadas para ele. Rosângela e os membros não veem a aba Tarefas.
+- **Aniversários na Agenda:** a lista escrita saiu. O dia com aniversário ganha 🎂 no calendário e, ao tocar no dia, aparece o nome. Gestores e Isabelle editam pelo "Editar aniversários" dentro do dia.
+- Migração: `20261211210000_equipe_fase3.sql`.
