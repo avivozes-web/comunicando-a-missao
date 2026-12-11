@@ -441,6 +441,10 @@ button.task-title { flex: 1; min-width: 0; }
 .main.ro .equipe input, .main.ro .equipe textarea { pointer-events: auto; }
 .login-alt { margin-top: 10px; width: 100%; border: 0; background: transparent; color: var(--navy); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: underline; }
 .member-app { min-height: 100vh; background: #f4f5f8; }
+/* Celular: html/body/#root ficam travados (a rolagem das outras abas é dentro de .main); a tela dos membros rola por dentro. */
+@media (max-width: 860px) {
+  .member-app { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}
 .member-top { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px; background: var(--navy); color: #fff; }
 .member-top .l { display: flex; align-items: center; gap: 10px; }
 .member-top .eb { font-size: 11px; opacity: .8; }
