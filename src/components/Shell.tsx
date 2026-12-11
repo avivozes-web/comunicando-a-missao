@@ -16,6 +16,7 @@ import { Ideias } from '@/pages/Ideias'
 import { Analises } from '@/pages/Analises'
 import { Seguidores } from '@/pages/Seguidores'
 import { Mil } from '@/pages/Mil'
+import { Agenda } from '@/pages/Agenda'
 import { Equipe } from '@/pages/Equipe'
 import type { TeamTask } from '@/lib/team'
 import type { Task } from '@/lib/types'
@@ -28,6 +29,7 @@ const NAV = [
     items: [
       { to: '/tarefas', label: 'Tarefas', icon: 'list' },
       { to: '/equipe', label: 'Equipe', icon: 'users' },
+      { to: '/agenda', label: 'Agenda', icon: 'cal' },
       { to: '/semana', label: 'Semana', icon: 'calx' },
       { to: '/ideias', label: 'Fábrica de Conteúdo', icon: 'bulb' },
     ],
@@ -46,6 +48,7 @@ const TITLES: Record<string, string> = {
   '/': 'Tarefas',
   '/tarefas': 'Tarefas',
   '/equipe': 'Equipe',
+  '/agenda': 'Agenda',
   '/semana': 'Semana',
   '/ideias': 'Fábrica de Conteúdo',
   '/analises': 'Análises',
@@ -177,6 +180,7 @@ export function Shell() {
             <Route path="/hoje" element={<Navigate to="/tarefas" replace />} />
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/equipe" element={access ? <Equipe access={access} corePerson={ui.person} onCopy={readOnly ? undefined : copyToTarefas} notify={ui.toast} /> : null} />
+            <Route path="/agenda" element={access ? <Agenda access={access} corePerson={ui.person} notify={ui.toast} /> : null} />
             <Route path="/semana" element={<Semana />} />
             <Route path="/ano" element={<Navigate to="/tarefas" replace />} />
             <Route path="/ideias" element={<Ideias />} />

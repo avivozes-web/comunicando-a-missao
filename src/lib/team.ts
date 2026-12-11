@@ -50,7 +50,7 @@ export async function loadTeam(): Promise<TeamData> {
   }
 }
 
-export async function saveTeamTask(task: Partial<TeamTask> & { person_id: string; title: string }): Promise<void> {
+export async function saveTeamTask(task: Partial<TeamTask> & { person_id: string; title: string }): Promise<string> {
   const row = {
     person_id: task.person_id,
     title: task.title.trim(),
@@ -63,6 +63,7 @@ export async function saveTeamTask(task: Partial<TeamTask> & { person_id: string
     : await supabase.from('team_tasks').insert(row).select('id')
   if (result.error) throw new Error(result.error.message)
   if (!result.data?.length) throw new Error('Sem permissão para salvar essa tarefa.')
+  return (result.data[0] as { id: string }).id
 }
 
 export async function setTeamTaskDone(id: string, done: boolean): Promise<void> {

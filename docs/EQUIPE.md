@@ -78,3 +78,16 @@ O último ping fica em `central_heartbeat`.
 - Saiu a opção "Trancada" do formulário.
 - Celular: a tela dos membros volta a rolar para baixo; botões de formato da Fábrica com espaço; tabelas largas das Análises rolam dentro do cartão.
 - Migração: `supabase/migrations/20261211201000_equipe_raias_restritas.sql`.
+
+## Fase 2 (11/12)
+
+- **Equipe:** cabeçalho "Olá, [nome]" com o resumo do dia (tarefas para hoje e próxima reunião). As tarefas ficam em **Hoje** (inclui as atrasadas), **Esta semana** e **Depois**; atrasada fica com borda e data em laranja. Cada raia é um cartão que abre e fecha. Botão **+** laranja embaixo, para criar **Tarefa** ou **Reunião**.
+- **Reuniões:** título, data, hora, local ou link, participantes. Atalho "Toda a equipe" para o pastor; os outros gestores veem "Todos que eu acompanho" (só podem convidar a si e quem acompanham). A reunião aparece na raia de cada participante com ícone de pessoas e a hora (só a próxima data; as outras ficam na Agenda).
+- Quem cria reunião: Pastor Wesley, Rosângela, Hiago e o login Isabelle/Richard (gestores), garantido no banco (`team_is_manager`).
+- **Repetir:** toda semana (no dia da semana da data), a cada 15 dias ou todo mês. "Pular esta data" tira só uma data da série.
+- **Pauta e ata:** pauta antes, ata e decisões depois. Participantes leem; quem organiza edita. Em série, cada data tem a sua pauta e ata.
+- **Checklist** dentro da tarefa, com barra de progresso no cartão.
+- **Agenda** (aba nova, também para os membros): calendário do mês com reuniões, prazos de tarefas e aniversários; tocar num dia lista o que tem nele. Mesmas regras de visão da Equipe.
+- **Aniversários:** lista própria (`team_birthday_list`, nome + dia/mês), porque inclui pessoas que não são da equipe. Todos veem; gestores e Isabelle adicionam, editam e tiram. Cadastrados: Richard 12/01, Pastor Wesley 02/02, Isabelle 23/03, Pastor Oscar 29/03, Isabely (filha do Pr. Wesley) 10/05, Rosângela 18/05, Mariana 29/05, Hiago 07/07, Luzeni 03/12. Faltam Nicolas e Nádia.
+- **Resumo da semana:** seção na Equipe, aberta às segundas, com o que cada pessoa visível fez na semana passada e o que está atrasado.
+- Migrações: `20261211203000_equipe_fase2.sql`, `20261211204500_agenda_aniversarios.sql`, `20261211205000_reunioes_retorno_insert.sql`.
